@@ -44,7 +44,23 @@ s3 = boto3.client(
     ),
 )
 
-etat = {"cors": "non configuré"}
+etat = {"cors": "non configuré", "base": "non testée"}
+
+
+def verifier_la_base():
+    """Vérifie au démarrage que la clé secrète permet de lire la table."""
+    try:
+        reponse = httpx.get(
+            f"{SUPABASE_URL}/rest/v1/files?select=id&limit=1",
+            headers={"apikey": SUPABASE_SECRET_KEY},
+            timeout=20,
+        )
+        etat["base"] = "ok" if reponse.status_code == 200 else f"erreur {reponse.status_code}"
+        if reponse.is_error:
+            logging.error("Base de données : %s %s", reponse.status_code, reponse.text)
+    except Exception as erreur:  # le serveur démarre quand même
+        logging.exception("Base de données injoignable")
+        etat["base"] = type(erreur).__name__
 
 
 def autoriser_le_site():
@@ -67,6 +83,7 @@ def autoriser_le_site():
 @asynccontextmanager
 async def demarrage(app):
     autoriser_le_site()
+    verifier_la_base()
     yield
 
 
@@ -91,6 +108,7 @@ def base(method, params=None, json=None):
         timeout=20,
     )
     if reponse.is_error:
+        logging.error("Base de données : %s %s", reponse.status_code, reponse.text)
         raise HTTPException(502, "La base de données ne répond pas correctement.")
     return reponse.json()
 
@@ -143,7 +161,7 @@ class NouveauFichier(BaseModel):
 
 @app.get("/health")
 def sante():
-    return {"ok": True, "cors": etat["cors"]}
+    return {"ok": True, **etat}
 
 
 @app.post("/uploads")
