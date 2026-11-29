@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mon dépôt | Tubbish</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="header">
+    <a class="brand" href="index.html">Tubbish<span>.</span></a>
+    <nav><button id="deconnexion" class="link-button" type="button">Se déconnecter</button></nav>
+  </header>
+
+  <main class="page">
+    <p id="chargement" role="status">Chargement…</p>
+    <section id="contenu" hidden>
+      <h1>Mon dépôt</h1>
+      <p id="email" class="email"></p>
+      <div class="vide">
+        <h2>Ton dépôt est vide</h2>
+        <p>L'envoi de fichiers n'est pas encore ouvert.</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+  <script src="config.js"></script>
+  <script src="depot.js"></script>
+</body>
+</html>
