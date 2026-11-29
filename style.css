@@ -30,7 +30,7 @@ h1 { max-width: 15ch; font-size: clamp(2.2rem, 6vw, 4rem); letter-spacing: -0.03
 
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .button-line { background: transparent; color: var(--titre); border: 1px solid var(--ligne); }
-button.button { cursor: pointer; }
+button.button { border: 0; font: inherit; font-weight: 700; cursor: pointer; }
 .button:disabled { opacity: 0.6; cursor: wait; }
 
 /* Pages connexion et dépôt */
