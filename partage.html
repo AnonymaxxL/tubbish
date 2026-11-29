@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fichier partagé | Tubbish</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="header">
+    <a class="brand" href="index.html">Tubbish<span>.</span></a>
+    <nav><a href="index.html">Accueil</a></nav>
+  </header>
+
+  <main class="page">
+    <h1>Fichier partagé</h1>
+    <p id="message" class="message" role="status">Chargement…</p>
+    <section id="contenu" hidden>
+      <div class="vide">
+        <h2 id="nom"></h2>
+        <p id="infos"></p>
+      </div>
+      <div class="actions partage-actions">
+        <button id="telecharger" class="button" type="button" hidden>Télécharger</button>
+        <a id="connexion" class="button" hidden>Se connecter pour télécharger</a>
+        <a id="inscription" class="button button-line" hidden>Créer un compte</a>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+  <script src="config.js"></script>
+  <script src="commun.js"></script>
+  <script src="partage.js"></script>
+</body>
+</html>

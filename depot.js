@@ -1,40 +1,4 @@
-const GO = 1024 ** 3;
-const el = (id) => document.getElementById(id);
-const afficher = (texte) => { el("message").textContent = texte; };
-
-// 1. Parler au serveur avec la session de la personne connectée
-async function serveur(chemin, method = "GET", corps) {
-  const { data } = await client.auth.getSession();
-  if (!data.session) return location.replace("connexion.html");
-
-  // Le serveur gratuit s'endort : on prévient si la réponse tarde
-  const attente = setTimeout(() => afficher("Le serveur se réveille, patiente environ une minute…"), 4000);
-  let reponse;
-  try {
-    reponse = await fetch(API_URL + chemin, {
-      method,
-      headers: { Authorization: `Bearer ${data.session.access_token}`, "Content-Type": "application/json" },
-      body: corps && JSON.stringify(corps),
-    });
-  } catch {
-    throw new Error("Le serveur ne répond pas. Réessaie dans un instant.");
-  } finally {
-    clearTimeout(attente);
-  }
-  const resultat = await reponse.json().catch(() => ({}));
-  if (!reponse.ok) {
-    throw new Error(typeof resultat.detail === "string" ? resultat.detail : "Une erreur est survenue.");
-  }
-  return resultat;
-}
-
 // 2. Afficher les fichiers du dépôt (la base ne renvoie que les tiens)
-function taille(octets) {
-  if (octets >= GO) return `${(octets / GO).toFixed(1).replace(".", ",")} Go`;
-  if (octets >= 1024 ** 2) return `${Math.round(octets / 1024 ** 2)} Mo`;
-  return `${Math.max(1, Math.round(octets / 1024))} Ko`;
-}
-
 function bouton(texte, action) {
   const b = document.createElement("button");
   b.type = "button";
@@ -49,7 +13,7 @@ function bouton(texte, action) {
 
 async function lister() {
   const { data, error } = await client.from("files")
-    .select("id, name, size, expires_at")
+    .select("id, name, size, expires_at, share_token")
     .eq("uploaded", true)
     .order("created_at", { ascending: false });
   if (error) return afficher("Impossible de lire ton dépôt. Recharge la page.");
@@ -70,6 +34,23 @@ async function lister() {
         afficher("");
         location.assign(url);
       }),
+      bouton(fichier.share_token ? "Copier le lien" : "Partager", async () => {
+        const { token } = await serveur(`/files/${fichier.id}/share`, "POST");
+        const lien = new URL(`partage.html?lien=${token}`, location.href).href;
+        await lister();
+        try {
+          await navigator.clipboard.writeText(lien);
+          afficher("Lien copié. Colle-le dans un message pour l'envoyer.");
+        } catch {
+          prompt("Copie ce lien :", lien);
+          afficher("");
+        }
+      }),
+      ...(fichier.share_token ? [bouton("Arrêter le partage", async () => {
+        await serveur(`/files/${fichier.id}/share`, "DELETE");
+        afficher("Le lien ne fonctionne plus.");
+        await lister();
+      })] : []),
       bouton("Supprimer", async () => {
         if (!confirm(`Supprimer « ${fichier.name} » ?`)) return;
         await serveur(`/files/${fichier.id}`, "DELETE");

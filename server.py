@@ -227,10 +227,14 @@ def confirmer_envoi(fichier_id: uuid.UUID, user_id: str = Depends(utilisateur)):
 
 @app.get("/files/{fichier_id}/download")
 def telecharger(fichier_id: uuid.UUID, user_id: str = Depends(utilisateur)):
-    fichier = mon_fichier(fichier_id, user_id)
+    return {"url": adresse_de_telechargement(mon_fichier(fichier_id, user_id))}
+
+
+def adresse_de_telechargement(fichier):
+    """Adresse temporaire (1 heure) pour récupérer le fichier chez Backblaze."""
     if not fichier["uploaded"]:
         raise HTTPException(409, "L'envoi de ce fichier n'est pas terminé.")
-    adresse = s3.generate_presigned_url(
+    return s3.generate_presigned_url(
         "get_object",
         Params={
             "Bucket": B2_BUCKET,
@@ -239,7 +243,50 @@ def telecharger(fichier_id: uuid.UUID, user_id: str = Depends(utilisateur)):
         },
         ExpiresIn=3600,
     )
-    return {"url": adresse}
+
+
+# 4. Partage par lien
+def fichier_partage(lien: uuid.UUID):
+    lignes = base("GET", params={
+        "share_token": f"eq.{lien}",
+        "uploaded": "eq.true",
+        "expires_at": f"gt.{maintenant()}",
+    })
+    if not lignes:
+        raise HTTPException(404, "Ce lien n'est plus valable.")
+    return lignes[0]
+
+
+@app.post("/files/{fichier_id}/share")
+def creer_lien(fichier_id: uuid.UUID, user_id: str = Depends(utilisateur)):
+    fichier = mon_fichier(fichier_id, user_id)
+    if not fichier["uploaded"]:
+        raise HTTPException(409, "L'envoi de ce fichier n'est pas terminé.")
+    lien = fichier.get("share_token")
+    if not lien:
+        lien = str(uuid.uuid4())
+        base("PATCH", params={"id": f"eq.{fichier['id']}"}, json={"share_token": lien})
+    return {"token": lien}
+
+
+@app.delete("/files/{fichier_id}/share")
+def arreter_partage(fichier_id: uuid.UUID, user_id: str = Depends(utilisateur)):
+    fichier = mon_fichier(fichier_id, user_id)
+    base("PATCH", params={"id": f"eq.{fichier['id']}"}, json={"share_token": None})
+    return {"ok": True}
+
+
+@app.get("/shared/{lien}")
+def voir_lien(lien: uuid.UUID):
+    """Sans compte : seulement le nom, la taille et la date d'expiration."""
+    fichier = fichier_partage(lien)
+    return {champ: fichier[champ] for champ in ("name", "size", "expires_at")}
+
+
+@app.get("/shared/{lien}/download")
+def telecharger_lien(lien: uuid.UUID, user_id: str = Depends(utilisateur)):
+    """Avec un compte : toute personne qui a le lien peut télécharger."""
+    return {"url": adresse_de_telechargement(fichier_partage(lien))}
 
 
 @app.delete("/files/{fichier_id}")
