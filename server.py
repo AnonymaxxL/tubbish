@@ -4,15 +4,16 @@ Les fichiers vont directement du navigateur vers Backblaze, sans passer par ici.
 """
 import logging
 import os
+import time
 import uuid
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
 import boto3
 import httpx
 from botocore.config import Config
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -152,6 +153,29 @@ def effacer(fichier):
     base("DELETE", params={"id": f"eq.{fichier['id']}"})
 
 
+dernier_nettoyage = None
+
+
+def nettoyer():
+    """Efface les fichiers expirés et les envois abandonnés (une fois par heure au plus)."""
+    global dernier_nettoyage
+    if dernier_nettoyage is not None and time.monotonic() - dernier_nettoyage < 3600:
+        return
+    dernier_nettoyage = time.monotonic()
+    hier = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    try:
+        a_effacer = base("GET", params={"expires_at": f"lte.{maintenant()}", "limit": "100"})
+        a_effacer += base("GET", params={"uploaded": "eq.false", "created_at": f"lt.{hier}", "limit": "100"})
+    except Exception:
+        logging.exception("Nettoyage impossible")
+        return
+    for fichier in {f["id"]: f for f in a_effacer}.values():
+        try:
+            effacer(fichier)
+        except Exception:  # on réessaiera au prochain passage
+            logging.exception("Impossible d'effacer le fichier %s", fichier["id"])
+
+
 # 3. Les actions proposées au site
 class NouveauFichier(BaseModel):
     name: str = Field(min_length=1, max_length=255)
@@ -160,7 +184,8 @@ class NouveauFichier(BaseModel):
 
 
 @app.get("/health")
-def sante():
+def sante(taches: BackgroundTasks):
+    taches.add_task(nettoyer)  # exécuté après la réponse
     return {"ok": True, **etat}
 
 
