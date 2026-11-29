@@ -18,9 +18,13 @@
     <section id="contenu" hidden>
       <h1>Mon dépôt</h1>
       <p id="email" class="email"></p>
-      <div class="vide">
+      <label class="button choisir">Envoyer un fichier<input id="fichier" type="file"></label>
+      <p class="aide">2 Go maximum par fichier, 3 Go au total. Vidéos de 15 s à 30 min. Suppression après 7 jours.</p>
+      <progress id="progression" max="100" value="0" hidden></progress>
+      <p id="message" class="message" role="status"></p>
+      <ul id="liste" class="liste"></ul>
+      <div id="vide" class="vide" hidden>
         <h2>Ton dépôt est vide</h2>
-        <p>L'envoi de fichiers n'est pas encore ouvert.</p>
       </div>
     </section>
   </main>

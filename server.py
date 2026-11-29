@@ -2,8 +2,10 @@
 
 Les fichiers vont directement du navigateur vers Backblaze, sans passer par ici.
 """
+import logging
 import os
 import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from urllib.parse import quote
 
@@ -42,7 +44,33 @@ s3 = boto3.client(
     ),
 )
 
-app = FastAPI(title="Tubbish")
+etat = {"cors": "non configuré"}
+
+
+def autoriser_le_site():
+    """Autorise le site à envoyer des fichiers directement chez Backblaze (CORS)."""
+    try:
+        s3.put_bucket_cors(Bucket=B2_BUCKET, CORSConfiguration={"CORSRules": [{
+            "AllowedOrigins": [SITE_ORIGIN],
+            "AllowedMethods": ["GET", "HEAD", "PUT"],
+            "AllowedHeaders": ["*"],
+            "ExposeHeaders": ["ETag"],
+            "MaxAgeSeconds": 3600,
+        }]})
+        etat["cors"] = "ok"
+    except Exception as erreur:  # le serveur démarre quand même
+        logging.exception("Configuration CORS impossible")
+        reponse = getattr(erreur, "response", {})
+        etat["cors"] = reponse.get("Error", {}).get("Code") or type(erreur).__name__
+
+
+@asynccontextmanager
+async def demarrage(app):
+    autoriser_le_site()
+    yield
+
+
+app = FastAPI(title="Tubbish", lifespan=demarrage)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[SITE_ORIGIN],
@@ -115,7 +143,7 @@ class NouveauFichier(BaseModel):
 
 @app.get("/health")
 def sante():
-    return {"ok": True}
+    return {"ok": True, "cors": etat["cors"]}
 
 
 @app.post("/uploads")

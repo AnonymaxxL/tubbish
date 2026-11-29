@@ -48,6 +48,21 @@ input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); ou
 .email { margin: -16px 0 24px; overflow-wrap: anywhere; }
 .vide { padding: 40px 24px; border: 1px dashed var(--ligne); border-radius: 10px; text-align: center; }
 
+/* Envoi et liste des fichiers */
+.choisir { position: relative; width: 100%; cursor: pointer; }
+.choisir input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.choisir:focus-within { outline: 2px solid var(--titre); outline-offset: 3px; }
+.choisir:has(input:disabled) { opacity: 0.6; }
+.aide { margin: 12px 0; font-size: 0.85rem; }
+progress { width: 100%; height: 8px; accent-color: var(--accent); }
+.message { margin: 8px 0; color: var(--titre); }
+.liste { list-style: none; margin-top: 20px; }
+.liste li { display: grid; gap: 4px; padding: 18px 0; border-top: 1px solid var(--ligne); }
+.liste strong { overflow-wrap: anywhere; }
+.liste span { font-size: 0.85rem; }
+.liste button { min-height: 40px; padding: 6px 16px; border: 1px solid var(--ligne); border-radius: 6px; background: var(--surface); color: var(--titre); font: inherit; cursor: pointer; }
+.liste .actions { margin-top: 8px; }
+
 /* 5. Étapes et règles */
 .how { padding: 64px var(--marge); border-top: 1px solid var(--ligne); }
 .how ol { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; margin-top: 32px; list-style: none; counter-reset: etape; }
