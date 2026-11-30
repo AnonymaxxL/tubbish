@@ -8,6 +8,7 @@ async function ouvrirLien() {
     const jours = Math.ceil((new Date(fichier.expires_at) - Date.now()) / 86400000);
     el("nom").textContent = fichier.name;
     el("infos").textContent = `${taille(fichier.size)} · expire dans ${jours} jour${jours > 1 ? "s" : ""} au plus`;
+    preparerSignalement(fichier.name);
     el("contenu").hidden = false;
     afficher("");
 
@@ -22,6 +23,23 @@ async function ouvrirLien() {
   } catch (erreur) {
     afficher(erreur.message);
   }
+}
+
+// Le signalement part par e-mail, avec les informations utiles déjà remplies
+function preparerSignalement(nom) {
+  const sujet = "Signalement d'un fichier sur Tubbish";
+  const texte = [
+    `Lien : ${new URL(`partage.html?lien=${lien}`, location.href).href}`,
+    `Fichier : ${nom}`,
+    "",
+    "Pourquoi ce contenu est illégal ou contraire aux règles :",
+    "",
+    "",
+    "Mon nom (facultatif pour un contenu pédocriminel) :",
+    "",
+    "Je confirme faire ce signalement de bonne foi.",
+  ].join("\r\n");
+  el("signaler").href = `mailto:rolandagbolan04@gmail.com?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(texte)}`;
 }
 
 el("telecharger").addEventListener("click", async () => {
