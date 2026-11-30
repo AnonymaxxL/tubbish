@@ -21,6 +21,7 @@ if (inscription) {
   confirm.disabled = false;
   confirm.required = true;
   document.getElementById("oubli").hidden = true;
+  document.getElementById("accord").hidden = false;
   password.minLength = 8;
   password.autocomplete = "new-password";
   document.getElementById("question").textContent = "Déjà un compte ?";

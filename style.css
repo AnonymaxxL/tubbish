@@ -83,6 +83,16 @@ progress { width: 100%; height: 8px; accent-color: var(--accent); }
 .rules strong { display: block; font-size: 1.8rem; }
 footer { padding: 28px var(--marge); font-size: 0.85rem; }
 
+/* Pied de page et pages d'information */
+.liens { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+footer p { margin-bottom: 10px; }
+footer a:hover { color: var(--accent); }
+.texte { max-width: 720px; }
+.texte h2 { margin: 32px 0 12px; font-size: 1.3rem; }
+.texte p, .texte ul { margin-bottom: 12px; }
+.texte ul { padding-left: 20px; }
+.texte a, .aide a { color: var(--accent); text-decoration: underline; overflow-wrap: anywhere; }
+
 /* 6. Téléphone : tout passe sur une colonne */
 @media (max-width: 760px) {
   .hero { padding-block: 48px; }

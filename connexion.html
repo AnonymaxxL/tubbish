@@ -22,6 +22,7 @@
       <label id="confirmation" hidden>Confirme le mot de passe<input type="password" name="confirm" autocomplete="new-password" minlength="8" disabled></label>
       <label class="case"><input type="checkbox" id="voir">Afficher le mot de passe</label>
       <button class="button" type="submit">Se connecter</button>
+      <p class="aide" id="accord" hidden>En créant un compte, tu acceptes les <a href="conditions.html">conditions d'utilisation</a>. Tes données : <a href="confidentialite.html">confidentialité</a>.</p>
       <p class="message" role="status"></p>
     </form>
     <p class="bascule" id="oubli"><a href="mot-de-passe-oublie.html">Mot de passe oublié ?</a></p>
@@ -38,6 +39,8 @@
       <p class="bascule"><a id="retour-connexion" href="connexion.html">Retour à la connexion</a></p>
     </section>
   </main>
+
+  <footer><nav class="liens" aria-label="Informations légales"><a href="mentions-legales.html">Mentions légales</a><a href="conditions.html">Conditions d'utilisation</a><a href="confidentialite.html">Confidentialité</a></nav></footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
   <script src="config.js"></script>
