@@ -4,6 +4,10 @@ const message = formulaire.querySelector(".message");
 const bouton = formulaire.querySelector("button");
 const { email, password, confirm } = formulaire.elements;
 
+document.getElementById("voir").addEventListener("change", (event) => {
+  password.type = confirm.type = event.target.checked ? "text" : "password";
+});
+
 // Si la personne vient d'un lien partagé, on l'y ramène ensuite
 const lien = new URLSearchParams(location.search).get("lien") || "";
 const retour = /^[0-9a-f-]{36}$/i.test(lien) ? `partage.html?lien=${lien}` : "depot.html";
@@ -16,6 +20,7 @@ if (inscription) {
   document.getElementById("confirmation").hidden = false;
   confirm.disabled = false;
   confirm.required = true;
+  document.getElementById("oubli").hidden = true;
   password.minLength = 8;
   password.autocomplete = "new-password";
   document.getElementById("question").textContent = "Déjà un compte ?";

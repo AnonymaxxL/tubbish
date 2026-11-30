@@ -19,9 +19,11 @@
       <label>Adresse e-mail<input type="email" name="email" autocomplete="email" required></label>
       <label>Mot de passe<input type="password" name="password" autocomplete="current-password" required></label>
       <label id="confirmation" hidden>Confirme le mot de passe<input type="password" name="confirm" autocomplete="new-password" minlength="8" disabled></label>
+      <label class="case"><input type="checkbox" id="voir">Afficher le mot de passe</label>
       <button class="button" type="submit">Se connecter</button>
       <p class="message" role="status"></p>
     </form>
+    <p class="bascule" id="oubli"><a href="mot-de-passe-oublie.html">Mot de passe oublié ?</a></p>
     <p class="bascule"><span id="question">Pas encore de compte ?</span> <a id="lien-mode" href="connexion.html?mode=inscription">Créer un compte</a></p>
   </main>
 

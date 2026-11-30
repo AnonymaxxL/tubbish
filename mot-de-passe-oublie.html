@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mot de passe oublié | Tubbish</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="header">
+    <a class="brand" href="index.html">Tubbish<span>.</span></a>
+    <nav><a href="index.html">Accueil</a></nav>
+  </header>
+
+  <main class="page">
+    <h1>Mot de passe oublié</h1>
+    <form id="formulaire">
+      <label>Adresse e-mail<input type="email" name="email" autocomplete="email" required></label>
+      <button class="button" type="submit">Recevoir un lien</button>
+      <p class="message" role="status"></p>
+    </form>
+    <p class="bascule"><a href="connexion.html">Retour à la connexion</a></p>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+  <script src="config.js"></script>
+  <script src="mot-de-passe-oublie.js"></script>
+</body>
+</html>
