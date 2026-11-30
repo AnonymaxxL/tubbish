@@ -14,6 +14,7 @@
   </header>
 
   <main class="page">
+    <div id="saisie">
     <h1 id="titre">Se connecter</h1>
     <form id="formulaire">
       <label>Adresse e-mail<input type="email" name="email" autocomplete="email" required></label>
@@ -25,6 +26,17 @@
     </form>
     <p class="bascule" id="oubli"><a href="mot-de-passe-oublie.html">Mot de passe oublié ?</a></p>
     <p class="bascule"><span id="question">Pas encore de compte ?</span> <a id="lien-mode" href="connexion.html?mode=inscription">Créer un compte</a></p>
+    </div>
+
+    <section id="verifier" hidden>
+      <h1 tabindex="-1">Consulte ta boîte mail</h1>
+      <p>Un e-mail de confirmation vient d'être envoyé à <strong id="destinataire"></strong>.</p>
+      <p>Ouvre-le et appuie sur le lien pour activer ton compte.</p>
+      <p class="aide">Rien reçu au bout de quelques minutes ? Regarde dans les indésirables. Si tu avais déjà un compte, connecte-toi ou utilise <a href="mot-de-passe-oublie.html">Mot de passe oublié</a>.</p>
+      <button class="button" type="button" id="renvoyer">Renvoyer l'e-mail</button>
+      <p class="message" role="status"></p>
+      <p class="bascule"><a id="retour-connexion" href="connexion.html">Retour à la connexion</a></p>
+    </section>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>

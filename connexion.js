@@ -36,7 +36,6 @@ const ERREURS = {
   invalid_credentials: "Adresse e-mail ou mot de passe incorrect.",
   user_already_exists: "Un compte existe déjà avec cette adresse.",
   weak_password: "Choisis un mot de passe plus solide.",
-  email_not_confirmed: "Confirme d'abord ton adresse e-mail.",
   email_address_invalid: "Cette adresse e-mail n'est pas acceptée.",
   email_address_not_authorized: "L'envoi d'e-mails vers cette adresse n'est pas encore possible.",
   over_email_send_rate_limit: "Trop d'e-mails envoyés. Réessaie plus tard.",
@@ -55,7 +54,34 @@ if (!client) {
   });
 }
 
-// 4. Envoi du formulaire
+// 4. Après l'inscription : un écran qui invite à consulter sa boîte mail
+const redirection = new URL(retour, location.href).href;
+const ecran = document.getElementById("verifier");
+const renvoyer = document.getElementById("renvoyer");
+let adresse = "";
+
+function attendreConfirmation(destinataire) {
+  adresse = destinataire;
+  document.title = "Consulte ta boîte mail | Tubbish";
+  document.getElementById("destinataire").textContent = adresse;
+  document.getElementById("retour-connexion").href = `connexion.html${suite && `?${suite}`}`;
+  document.getElementById("saisie").hidden = true;
+  ecran.hidden = false;
+  ecran.querySelector("h1").focus();
+}
+
+renvoyer.addEventListener("click", async () => {
+  const info = ecran.querySelector(".message");
+  renvoyer.disabled = true;
+  info.textContent = "Un instant…";
+  const { error } = await client.auth.resend({ type: "signup", email: adresse, options: { emailRedirectTo: redirection } });
+  renvoyer.disabled = false;
+  info.textContent = error
+    ? ERREURS[error.code] || "L'e-mail n'a pas pu être envoyé. Réessaie plus tard."
+    : "C'est renvoyé. Patiente un instant.";
+});
+
+// 5. Envoi du formulaire
 formulaire.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (inscription && password.value !== confirm.value) {
@@ -66,11 +92,12 @@ formulaire.addEventListener("submit", async (event) => {
   afficher("Un instant…");
   const identifiants = { email: email.value.trim(), password: password.value };
   const { data, error } = inscription
-    ? await client.auth.signUp({ ...identifiants, options: { emailRedirectTo: new URL(retour, location.href).href } })
+    ? await client.auth.signUp({ ...identifiants, options: { emailRedirectTo: redirection } })
     : await client.auth.signInWithPassword(identifiants);
   bouton.disabled = false;
 
-  if (error) afficher(ERREURS[error.code] || "Une erreur est survenue. Réessaie dans un instant.");
+  if (error?.code === "email_not_confirmed") attendreConfirmation(identifiants.email);
+  else if (error) afficher(ERREURS[error.code] || "Une erreur est survenue. Réessaie dans un instant.");
   else if (data.session) location.assign(retour);
-  else afficher("Ouvre l'e-mail de confirmation pour activer ton compte.");
+  else attendreConfirmation(identifiants.email);
 });
