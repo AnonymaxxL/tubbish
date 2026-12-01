@@ -3,9 +3,26 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tubbish : envoie tes fichiers à distance</title>
-  <meta name="description" content="Dépose tes vidéos et fichiers, récupère-les sur un autre appareil ou partage-les à distance.">
+  <title>Tubbish : envoyer de gros fichiers et vidéos à distance, gratuit</title>
+  <meta name="description" content="Envoie gratuitement tes vidéos et fichiers jusqu'à 2 Go, retrouve-les sur un autre appareil ou partage-les par un lien. Suppression automatique après 7 jours.">
+  <link rel="canonical" href="https://anonymaxxl.github.io/tubbish/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Tubbish">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:title" content="Tubbish : envoyer de gros fichiers et vidéos à distance, gratuit">
+  <meta property="og:description" content="Envoie gratuitement tes vidéos et fichiers jusqu'à 2 Go, retrouve-les sur un autre appareil ou partage-les par un lien. Suppression automatique après 7 jours.">
+  <meta property="og:url" content="https://anonymaxxl.github.io/tubbish/">
+  <meta property="og:image" content="https://anonymaxxl.github.io/tubbish/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "Tubbish", "url": "https://anonymaxxl.github.io/tubbish/", "description": "Envoie gratuitement tes vidéos et fichiers jusqu'à 2 Go, retrouve-les sur un autre appareil ou partage-les par un lien. Suppression automatique après 7 jours.", "inLanguage": "fr", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Web", "image": "https://anonymaxxl.github.io/tubbish/og-image.png", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "author": {"@type": "Person", "name": "Roland Yao AGBOLAN"}}</script>
   <link rel="stylesheet" href="style.css">
+  <meta name="theme-color" content="#101216">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <script src="app.js" defer></script>
 </head>
 <body>
   <header class="header">
@@ -21,6 +38,7 @@
         <div class="actions">
           <a class="button" href="connexion.html?mode=inscription">Créer un compte</a>
           <a class="button button-line" href="#fonctionnement">Comment ça marche</a>
+          <button class="button button-line" type="button" id="installer" hidden>Installer l'application</button>
         </div>
       </div>
     </section>
@@ -39,6 +57,16 @@
       <p><strong>7 jours</strong>puis le fichier est supprimé</p>
       <p><strong>2 Go</strong>maximum par fichier</p>
       <p><strong>15 s à 30 min</strong>pour les vidéos</p>
+    </section>
+
+    <section class="how faq">
+      <h2>Questions fréquentes</h2>
+      <details><summary>Tubbish est-il gratuit ?</summary><p>Oui, l'utilisation de Tubbish est gratuite.</p></details>
+      <details><summary>Quelle taille de fichier puis-je envoyer ?</summary><p>Jusqu'à 2 Go par fichier, avec 3 Go déposés en même temps par personne. Les vidéos doivent durer entre 15 secondes et 30 minutes.</p></details>
+      <details><summary>Comment envoyer un fichier de mon téléphone à mon ordinateur ?</summary><p>Connecte-toi avec le même compte sur les deux appareils : dépose le fichier sur le téléphone, puis télécharge-le sur l'ordinateur.</p></details>
+      <details><summary>Faut-il un compte pour recevoir un fichier ?</summary><p>Le nom et la taille sont visibles avec le lien. Un compte gratuit est nécessaire pour télécharger.</p></details>
+      <details><summary>Combien de temps les fichiers restent-ils disponibles ?</summary><p>7 jours. Ils sont ensuite supprimés, garde donc toujours une copie.</p></details>
+      <details><summary>Peut-on installer Tubbish ?</summary><p>Oui. Sur Android et ordinateur, utilise le bouton d'installation ou le menu du navigateur. Sur iPhone, ouvre Tubbish dans Safari, appuie sur Partager puis sur « Sur l'écran d'accueil ».</p></details>
     </section>
   </main>
 

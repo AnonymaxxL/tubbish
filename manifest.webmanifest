@@ -1,0 +1,30 @@
+{
+  "id": "/tubbish/",
+  "name": "Tubbish",
+  "short_name": "Tubbish",
+  "description": "Envoie tes fichiers et vidéos à distance, jusqu'à 2 Go.",
+  "lang": "fr",
+  "start_url": "./depot.html",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#101216",
+  "background_color": "#101216",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
