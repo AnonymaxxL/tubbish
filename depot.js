@@ -120,11 +120,22 @@ async function envoyer(fichier) {
   await lister();
 }
 
+// Certains téléphones rechargent la page pendant le choix d'un fichier :
+// on le note pour pouvoir l'expliquer au lieu de ne rien afficher
+const CHOIX = "tubbish-choix-en-cours";
+el("fichier").addEventListener("click", () => sessionStorage.setItem(CHOIX, "1"));
+el("fichier").addEventListener("cancel", () => sessionStorage.removeItem(CHOIX));
+
 el("fichier").addEventListener("change", async (event) => {
+  sessionStorage.removeItem(CHOIX);
   const champ = event.target;
   const fichier = champ.files[0];
-  if (!fichier) return;
+  if (!fichier) {
+    afficher("Aucun fichier reçu. Réessaie, ou choisis-le depuis ta galerie.");
+    return;
+  }
   champ.disabled = true;
+  afficher(`Fichier choisi : ${fichier.name} (${taille(fichier.size)}). Vérification…`);
   try { await envoyer(fichier); } catch (erreur) { afficher(erreur.message); }
   el("progression").hidden = true;
   champ.value = "";
@@ -144,7 +155,16 @@ async function ouvrirDepot() {
   el("contenu").hidden = false;
   fetch(`${API_URL}/health`).catch(() => {}); // réveille le serveur à l'avance
   await lister();
+  if (sessionStorage.getItem(CHOIX)) {
+    sessionStorage.removeItem(CHOIX);
+    afficher("La page s'est rechargée pendant le choix du fichier, il n'a pas été reçu. Prends d'abord la photo avec l'appareil photo, puis choisis-la dans la galerie.");
+  }
 }
+
+// Une panne imprévue s'affiche au lieu de rester invisible
+const panne = () => afficher("Un problème est survenu. Envoie une capture de cet écran à l'adresse de contact.");
+window.addEventListener("error", panne);
+window.addEventListener("unhandledrejection", panne);
 
 el("deconnexion").addEventListener("click", async () => {
   await client?.auth.signOut({ scope: "local" });
