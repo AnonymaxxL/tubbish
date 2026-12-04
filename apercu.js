@@ -11,13 +11,19 @@ function etiquette(fichier) {
   return ext || "FICHIER".slice(0, 4);
 }
 
-// Remplit les vignettes de la liste (une seule demande au serveur)
-async function remplirVignettes() {
-  let urls;
-  try { urls = await serveur("/previews"); } catch { return; }
+// Adresses des vignettes, demandées une seule fois par version de la liste
+let urlsVignettes = {};
+
+async function chargerVignettes() {
+  try { urlsVignettes = await serveur("/previews"); } catch { return; }
+  poserVignettes();
+}
+
+// Met les petites images dans les vignettes qui n'en ont pas encore
+function poserVignettes() {
   document.querySelectorAll("#liste [data-fichier]").forEach((vignette) => {
-    const url = urls[vignette.dataset.fichier];
-    if (!url) return;
+    const url = urlsVignettes[vignette.dataset.fichier];
+    if (!url || vignette.querySelector("img, video")) return;
     let media;
     if (vignette.dataset.mime.startsWith("video/")) {
       media = document.createElement("video");

@@ -29,10 +29,16 @@
       <p class="aide">2 Go maximum par fichier, 3 Go au total. Vidéos de 15 s à 30 min. Suppression après 7 jours.</p>
       <p id="message" class="message" role="status"></p>
       <progress id="progression" max="100" value="0" hidden></progress>
+      <div id="outils" class="outils" hidden>
+        <input id="recherche" type="search" placeholder="Rechercher un fichier" aria-label="Rechercher un fichier" autocomplete="off">
+        <div id="filtres" class="filtres" role="group" aria-label="Filtrer les fichiers"></div>
+        <p id="dossier-actions" class="dossier-actions" hidden></p>
+      </div>
       <ul id="liste" class="liste"></ul>
       <div id="vide" class="vide" hidden>
         <h2>Ton dépôt est vide</h2>
       </div>
+      <p id="aucun" class="aide" hidden></p>
     </section>
   </main>
 
@@ -59,6 +65,16 @@
     </div>
   </dialog>
 
+  <dialog id="dossier-dialogue" class="destination" aria-labelledby="dossier-titre">
+    <h2 id="dossier-titre">Déplacer vers</h2>
+    <div id="dossier-choix" class="destination-choix"></div>
+    <div class="destination-actions">
+      <button type="button" id="dossier-nouveau" class="link-button">+ Nouveau dossier</button>
+      <button type="button" id="dossier-ok" class="button">Déplacer</button>
+      <button type="button" id="dossier-annuler" class="link-button">Annuler</button>
+    </div>
+  </dialog>
+
   <div id="visionneuse" class="camera visionneuse" role="dialog" aria-label="Aperçu" hidden>
     <p id="visionneuse-titre" class="message"></p>
     <div id="visionneuse-contenu" class="visionneuse-contenu"></div>
@@ -74,6 +90,7 @@
   <script src="appareils.js"></script>
   <script src="notifications.js"></script>
   <script src="apercu.js"></script>
+  <script src="dossiers.js"></script>
   <script src="depot.js"></script>
   <script src="camera.js"></script>
 </body>

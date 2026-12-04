@@ -98,6 +98,17 @@ footer a:hover { color: var(--accent); }
 .faq summary { color: var(--titre); font-weight: 600; cursor: pointer; }
 .faq p { margin-top: 10px; }
 
+/* Recherche et dossiers */
+.outils { display: grid; gap: 10px; margin: 20px 0 8px; }
+.filtres { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.filtres button { flex: none; min-height: 38px; padding: 4px 14px; border: 1px solid var(--ligne); border-radius: 999px; background: transparent; color: var(--texte); font: inherit; font-size: 0.9rem; white-space: nowrap; cursor: pointer; }
+.filtres button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--fond); font-weight: 600; }
+.filtres .nouveau { border-style: dashed; color: var(--accent); }
+.dossier-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; color: var(--texte); font-size: 0.9rem; }
+.dossier-actions button { padding: 6px 0; color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+.dossier-actions strong { color: var(--titre); overflow-wrap: anywhere; }
+#aucun { margin-top: 16px; }
+
 /* Notifications */
 #notifications { position: fixed; inset: auto 0 16px 0; z-index: 50; width: min(440px, calc(100vw - 32px)); max-height: none; margin: 0 auto; padding: 0; border: 0; background: none; overflow: visible; pointer-events: none; }
 #notifications:not(:popover-open):not(:has(.notification)) { display: none; }

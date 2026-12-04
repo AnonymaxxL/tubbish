@@ -29,10 +29,13 @@ function annoncerArrivees(fichiers) {
 async function lireFichiers() {
   const requete = (colonnes) => client.from("files").select(colonnes)
     .eq("uploaded", true).order("created_at", { ascending: false });
-  let lecture = await requete("id, name, size, mime, expires_at, share_token, from_device, to_device");
-  // Avant la mise en place des appareils, ces colonnes n'existent pas encore
-  if (lecture.error) lecture = await requete("id, name, size, mime, expires_at, share_token");
-  return lecture;
+  const base = "id, name, size, mime, expires_at, share_token";
+  // Les colonnes des appareils et des dossiers n'existent qu'une fois leur mise en place faite
+  for (const colonnes of [`${base}, from_device, to_device, folder_id`, `${base}, from_device, to_device`, base]) {
+    const lecture = await requete(colonnes);
+    if (!lecture.error) return lecture;
+  }
+  return requete(base);
 }
 
 async function lister() {
@@ -40,7 +43,7 @@ async function lister() {
   if (error) return afficher("Impossible de lire ton dépôt. Recharge la page.");
 
   // Rien n'a changé : on ne redessine pas (évite de recharger les vignettes)
-  const signature = JSON.stringify([data, appareils.liste, appareils.moi]);
+  const signature = JSON.stringify([data, appareils.liste, appareils.moi, dossiers.liste]);
   if (signature === signatureListe) return;
   signatureListe = signature;
 
@@ -48,8 +51,20 @@ async function lister() {
   const visibles = data.filter((f) => !f.to_device || f.to_device === appareils.moi);
   annoncerArrivees(visibles);
   visibles.sort((a, b) => (b.to_device === appareils.moi) - (a.to_device === appareils.moi));
-  el("vide").hidden = visibles.length > 0;
-  el("liste").replaceChildren(...visibles.map((fichier) => {
+  fichiersAffichables = visibles;
+  dessiner();
+  chargerVignettes();
+}
+
+// Dessine la liste selon le filtre et la recherche choisis (sans redemander les fichiers)
+let fichiersAffichables = [];
+
+function dessiner() {
+  const tous = fichiersAffichables;
+  const affiches = tous.filter(correspond);
+  el("vide").hidden = tous.length > 0;
+  afficherOutils(tous.length, affiches.length);
+  el("liste").replaceChildren(...affiches.map((fichier) => {
     const jours = Math.ceil((new Date(fichier.expires_at) - Date.now()) / 86400000);
     const ligne = document.createElement("li");
     const tete = document.createElement("div");
@@ -109,6 +124,7 @@ async function lister() {
         afficher("Le lien ne fonctionne plus.");
         await lister();
       })] : []),
+      ...(dossiers.actif ? [bouton("Déplacer", () => deplacerFichier(fichier))] : []),
       bouton("Supprimer", async () => {
         if (!confirm(`Supprimer « ${fichier.name} » ?`)) return;
         await serveur(`/files/${fichier.id}`, "DELETE");
@@ -119,7 +135,7 @@ async function lister() {
     ligne.append(tete, actions);
     return ligne;
   }));
-  remplirVignettes();
+  poserVignettes();
 }
 
 // 3. Durée d'une vidéo (null si le navigateur ne sait pas la lire)
@@ -278,6 +294,8 @@ async function envoyer(fichier) {
     corps.from_device = appareils.moi;
     if (destination) corps.to_device = destination;
   }
+  const dossier = dossiers.actif && dossierOuvert();
+  if (dossier) corps.folder_id = dossier.id; // un envoi depuis un dossier y reste rangé
   const envoi = await serveur("/uploads", "POST", corps);
   try {
     el("progression").value = 0;
@@ -296,7 +314,7 @@ async function envoyer(fichier) {
     relacherEcran();
   }
   const pour = corps.to_device && nomAppareil(corps.to_device);
-  if (!corps.to_device) afficher("Fichier envoyé.");
+  if (!corps.to_device) afficher(dossier ? `Fichier envoyé dans « ${dossier.name} ».` : "Fichier envoyé.");
   else if (corps.to_device === appareils.moi) afficher("Fichier envoyé sur cet appareil. Il n'apparaîtra pas sur tes autres appareils.");
   else afficher(`Fichier envoyé vers « ${pour} ». Il apparaît là-bas, pas ici.`);
   await lister();
@@ -355,6 +373,7 @@ async function ouvrirDepot() {
   el("contenu").hidden = false;
   fetch(`${API_URL}/health`).catch(() => {}); // réveille le serveur à l'avance
   chargerAppareils().then(() => { lister(); initialiserNotifications(); });
+  chargerDossiers().then(() => lister());
   await lister();
   await reprendreEnvois();
   await envoyerPartages();

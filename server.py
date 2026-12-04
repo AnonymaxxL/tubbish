@@ -188,6 +188,7 @@ class NouveauFichier(BaseModel):
     mime: str = Field(default="application/octet-stream", max_length=150)
     from_device: uuid.UUID | None = None  # l'appareil qui envoie
     to_device: uuid.UUID | None = None  # l'appareil qui doit le recevoir
+    folder_id: uuid.UUID | None = None  # le dossier où ranger le fichier
 
 
 @app.get("/health")
@@ -216,6 +217,10 @@ def preparer_envoi(fichier: NouveauFichier, user_id: str = Depends(utilisateur))
             if str(appareil) not in {a["id"] for a in mes_appareils(user_id)}:
                 raise HTTPException(404, "Appareil introuvable.")
             nouveau[champ] = str(appareil)
+    if fichier.folder_id:
+        if str(fichier.folder_id) not in {d["id"] for d in mes_dossiers(user_id)}:
+            raise HTTPException(404, "Dossier introuvable.")
+        nouveau["folder_id"] = str(fichier.folder_id)
     ligne = base("POST", json=nouveau)[0]
     adresse = s3.generate_presigned_url(
         "put_object",
@@ -257,6 +262,66 @@ def supprimer_appareil(appareil_id: uuid.UUID, user_id: str = Depends(utilisateu
     if str(appareil_id) not in {a["id"] for a in mes_appareils(user_id)}:
         raise HTTPException(404, "Appareil introuvable.")
     base("DELETE", params={"id": f"eq.{appareil_id}"}, table="devices")
+    return {"ok": True}
+
+
+# Dossiers : ranger ses fichiers
+class Dossier(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+
+
+class Rangement(BaseModel):
+    folder_id: uuid.UUID | None = None
+
+
+def mes_dossiers(user_id: str):
+    return base("GET", params={"owner": f"eq.{user_id}"}, table="folders")
+
+
+def nom_de_dossier(nom: str, dossiers, sauf: str | None = None) -> str:
+    nom = " ".join(nom.split())
+    if not nom:
+        raise HTTPException(422, "Le nom du dossier est vide.")
+    if any(d["name"].casefold() == nom.casefold() and d["id"] != sauf for d in dossiers):
+        raise HTTPException(409, "Tu as déjà un dossier avec ce nom.")
+    return nom
+
+
+@app.post("/folders")
+def creer_dossier(dossier: Dossier, user_id: str = Depends(utilisateur)):
+    mes = mes_dossiers(user_id)
+    if len(mes) >= 30:
+        raise HTTPException(409, "Tu as déjà 30 dossiers. Supprime-en un d'abord.")
+    ligne = base("POST", json={"owner": user_id, "name": nom_de_dossier(dossier.name, mes)}, table="folders")[0]
+    return {"id": ligne["id"], "name": ligne["name"]}
+
+
+@app.post("/folders/{dossier_id}/rename")
+def renommer_dossier(dossier_id: uuid.UUID, dossier: Dossier, user_id: str = Depends(utilisateur)):
+    mes = mes_dossiers(user_id)
+    if str(dossier_id) not in {d["id"] for d in mes}:
+        raise HTTPException(404, "Dossier introuvable.")
+    nom = nom_de_dossier(dossier.name, mes, sauf=str(dossier_id))
+    base("PATCH", params={"id": f"eq.{dossier_id}"}, json={"name": nom}, table="folders")
+    return {"id": str(dossier_id), "name": nom}
+
+
+@app.delete("/folders/{dossier_id}")
+def supprimer_dossier(dossier_id: uuid.UUID, user_id: str = Depends(utilisateur)):
+    """Les fichiers du dossier ne sont pas supprimés : ils retournent dans « Tout »."""
+    if str(dossier_id) not in {d["id"] for d in mes_dossiers(user_id)}:
+        raise HTTPException(404, "Dossier introuvable.")
+    base("DELETE", params={"id": f"eq.{dossier_id}"}, table="folders")
+    return {"ok": True}
+
+
+@app.post("/files/{fichier_id}/folder")
+def ranger_fichier(fichier_id: uuid.UUID, rangement: Rangement, user_id: str = Depends(utilisateur)):
+    fichier = mon_fichier(fichier_id, user_id)
+    if rangement.folder_id and str(rangement.folder_id) not in {d["id"] for d in mes_dossiers(user_id)}:
+        raise HTTPException(404, "Dossier introuvable.")
+    base("PATCH", params={"id": f"eq.{fichier['id']}"},
+         json={"folder_id": str(rangement.folder_id) if rangement.folder_id else None})
     return {"ok": True}
 
 
