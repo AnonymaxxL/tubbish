@@ -348,7 +348,7 @@ async function ouvrirDepot() {
   el("chargement").hidden = true;
   el("contenu").hidden = false;
   fetch(`${API_URL}/health`).catch(() => {}); // réveille le serveur à l'avance
-  chargerAppareils().then(() => lister());
+  chargerAppareils().then(() => { lister(); initialiserNotifications(); });
   await lister();
   await reprendreEnvois();
   await envoyerPartages();

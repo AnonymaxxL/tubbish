@@ -2,8 +2,8 @@
 // La copie en cache ne sert que si la connexion est coupée.
 importScripts("memoire.js");
 
-const CACHE = "tubbish-v11";
-const FILES = ["./", "index.html", "style.css", "app.js", "config.js", "commun.js", "connexion.html", "connexion.js", "confirme.html", "confirme.js", "depot.html", "depot.js", "camera.js", "appareils.js", "apercu.js", "memoire.js", "partage.html", "partage.js", "manifest.webmanifest", "icon-192.png", "favicon.png"];
+const CACHE = "tubbish-v12";
+const FILES = ["./", "index.html", "style.css", "app.js", "config.js", "commun.js", "connexion.html", "connexion.js", "confirme.html", "confirme.js", "depot.html", "depot.js", "camera.js", "appareils.js", "apercu.js", "notifications.js", "memoire.js", "partage.html", "partage.js", "manifest.webmanifest", "icon-192.png", "favicon.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
@@ -81,4 +81,34 @@ self.addEventListener("backgroundfetchfail", (event) => {
 
 self.addEventListener("backgroundfetchclick", (event) => {
   event.waitUntil(clients.openWindow("depot.html"));
+});
+
+// Notifications : un fichier arrive d'un autre appareil. Si Tubbish est déjà ouvert à l'écran,
+// la page l'annonce elle-même, inutile de doubler.
+self.addEventListener("push", (event) => {
+  let infos = {};
+  try { infos = event.data ? event.data.json() : {}; } catch { /* message illisible */ }
+  event.waitUntil((async () => {
+    const fenetres = await clients.matchAll({ type: "window", includeUncontrolled: true });
+    if (fenetres.some((f) => f.visibilityState === "visible")) return;
+    await self.registration.showNotification(infos.title || "Tubbish", {
+      body: infos.body || "Un fichier vient d'arriver.",
+      icon: "icon-192.png",
+      badge: "favicon.png",
+      tag: "tubbish-fichier",
+      renotify: true,
+      data: { url: infos.url || "depot.html" },
+    });
+  })());
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || "depot.html", self.registration.scope).href;
+  event.waitUntil((async () => {
+    const fenetres = await clients.matchAll({ type: "window", includeUncontrolled: true });
+    const ouverte = fenetres.find((f) => f.url.startsWith(self.registration.scope));
+    if (ouverte) { await ouverte.focus(); return; }
+    await clients.openWindow(url);
+  })());
 });

@@ -2,6 +2,8 @@
 
 Les fichiers vont directement du navigateur vers Backblaze, sans passer par ici.
 """
+import base64
+import json as jsonlib
 import logging
 import os
 import time
@@ -14,7 +16,10 @@ import boto3
 import httpx
 from botocore.config import Config
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
+from cryptography.hazmat.primitives import serialization
 from fastapi.middleware.cors import CORSMiddleware
+from py_vapid import Vapid01
+from pywebpush import WebPushException, webpush
 from pydantic import BaseModel, Field
 
 # 1. Réglages : les secrets viennent de l'hébergeur, jamais du code
@@ -255,8 +260,104 @@ def supprimer_appareil(appareil_id: uuid.UUID, user_id: str = Depends(utilisateu
     return {"ok": True}
 
 
+# Notifications du téléphone (Web Push) : les clés sont créées une fois et gardées dans la base
+cles_push = {}
+CONTACT_PUSH = "mailto:rolandagbolan04@gmail.com"
+
+
+def charger_cles_push():
+    if cles_push:
+        return cles_push
+    try:
+        lignes = base("GET", params={"id": "eq.1"}, table="push_keys")
+        if not lignes:
+            cle = Vapid01()
+            cle.generate_keys()
+            publique = cle.public_key.public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+            lignes = base("POST", json={
+                "id": 1,
+                "public_key": base64.urlsafe_b64encode(publique).rstrip(b"=").decode(),
+                "private_key": cle.private_pem().decode(),
+            }, table="push_keys")
+        cles_push.update(public=lignes[0]["public_key"], private=lignes[0]["private_key"])
+    except HTTPException:
+        raise HTTPException(503, "Les notifications ne sont pas encore prêtes.")
+    return cles_push
+
+
+def prevenir_de_l_arrivee(fichier):
+    """Envoie une notification aux autres appareils concernés (après la réponse au site)."""
+    try:
+        cles = charger_cles_push()
+        abonnements = base("GET", params={"owner": f"eq.{fichier['owner']}"}, table="push_subscriptions")
+        appareils = {a["id"]: a["name"] for a in mes_appareils(fichier["owner"])}
+    except Exception:
+        logging.exception("Notifications impossibles")
+        return
+    de = appareils.get(fichier.get("from_device"))
+    message = jsonlib.dumps({
+        "title": "Tubbish",
+        "body": f"« {fichier['name']} » vient d'arriver" + (f" de {de}." if de else "."),
+        "url": "depot.html",
+    })
+    vapid = Vapid01.from_pem(cles["private"].encode())
+    for abonnement in abonnements:
+        appareil = abonnement.get("device")
+        if not appareil or appareil == fichier.get("from_device"):
+            continue
+        if fichier.get("to_device") and appareil != fichier["to_device"]:
+            continue
+        try:
+            webpush(
+                subscription_info={"endpoint": abonnement["endpoint"], "keys": {"p256dh": abonnement["p256dh"], "auth": abonnement["auth"]}},
+                data=message, vapid_private_key=vapid, vapid_claims={"sub": CONTACT_PUSH}, ttl=3600,
+            )
+        except WebPushException as erreur:
+            statut = getattr(erreur.response, "status_code", None)
+            if statut in (404, 410):  # l'appareil s'est désabonné
+                base("DELETE", params={"id": f"eq.{abonnement['id']}"}, table="push_subscriptions")
+            else:
+                logging.warning("Notification refusée (%s)", statut)
+        except Exception:
+            logging.exception("Notification impossible")
+
+
+class Abonnement(BaseModel):
+    device_id: uuid.UUID
+    endpoint: str = Field(min_length=10, max_length=2000)
+    p256dh: str = Field(min_length=10, max_length=200)
+    auth: str = Field(min_length=5, max_length=100)
+
+
+class Desabonnement(BaseModel):
+    endpoint: str = Field(min_length=10, max_length=2000)
+
+
+@app.get("/push/key")
+def cle_publique_push():
+    return {"key": charger_cles_push()["public"]}
+
+
+@app.post("/push/subscribe")
+def abonner(abonnement: Abonnement, user_id: str = Depends(utilisateur)):
+    if str(abonnement.device_id) not in {a["id"] for a in mes_appareils(user_id)}:
+        raise HTTPException(404, "Appareil introuvable.")
+    base("DELETE", params={"endpoint": f"eq.{abonnement.endpoint}"}, table="push_subscriptions")
+    base("POST", json={
+        "owner": user_id, "device": str(abonnement.device_id), "endpoint": abonnement.endpoint,
+        "p256dh": abonnement.p256dh, "auth": abonnement.auth,
+    }, table="push_subscriptions")
+    return {"ok": True}
+
+
+@app.post("/push/unsubscribe")
+def desabonner(demande: Desabonnement, user_id: str = Depends(utilisateur)):
+    base("DELETE", params={"endpoint": f"eq.{demande.endpoint}", "owner": f"eq.{user_id}"}, table="push_subscriptions")
+    return {"ok": True}
+
+
 @app.post("/files/{fichier_id}/complete")
-def confirmer_envoi(fichier_id: uuid.UUID, user_id: str = Depends(utilisateur)):
+def confirmer_envoi(fichier_id: uuid.UUID, taches: BackgroundTasks, user_id: str = Depends(utilisateur)):
     fichier = mon_fichier(fichier_id, user_id)
     try:
         recu = s3.head_object(Bucket=B2_BUCKET, Key=fichier["storage_key"])
@@ -265,7 +366,9 @@ def confirmer_envoi(fichier_id: uuid.UUID, user_id: str = Depends(utilisateur)):
     if recu["ContentLength"] != fichier["size"]:
         effacer(fichier)
         raise HTTPException(409, "Le fichier reçu est incomplet.")
-    base("PATCH", params={"id": f"eq.{fichier['id']}"}, json={"uploaded": True})
+    if not fichier["uploaded"]:  # une seule notification, même si la confirmation arrive deux fois
+        base("PATCH", params={"id": f"eq.{fichier['id']}"}, json={"uploaded": True})
+        taches.add_task(prevenir_de_l_arrivee, fichier)
     return {"ok": True}
 
 
