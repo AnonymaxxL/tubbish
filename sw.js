@@ -2,7 +2,7 @@
 // La copie en cache ne sert que si la connexion est coupée.
 importScripts("memoire.js");
 
-const CACHE = "tubbish-v3";
+const CACHE = "tubbish-v4";
 const FILES = ["./", "index.html", "style.css", "app.js", "config.js", "commun.js", "connexion.html", "connexion.js", "confirme.html", "confirme.js", "depot.html", "depot.js", "memoire.js", "partage.html", "partage.js", "manifest.webmanifest", "icon-192.png", "favicon.png"];
 
 self.addEventListener("install", (event) => {
@@ -22,7 +22,21 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
-  if (request.method !== "GET" || url.origin !== location.origin) return;
+  if (url.origin !== location.origin) return;
+
+  // Menu « Partager » du téléphone : on garde les fichiers reçus, puis on ouvre le dépôt
+  if (request.method === "POST" && url.pathname.endsWith("/recevoir-fichier")) {
+    event.respondWith((async () => {
+      try {
+        const fichiers = (await request.formData()).getAll("fichier").filter((f) => f instanceof File && f.size);
+        const deja = (await memoire.lire("partages")) || [];
+        await memoire.ecrire("partages", [...deja, ...fichiers]);
+      } catch { /* le dépôt l'indiquera si rien n'est arrivé */ }
+      return Response.redirect(new URL("depot.html?recu=1", self.registration.scope).href, 303);
+    })());
+    return;
+  }
+  if (request.method !== "GET") return;
 
   event.respondWith(
     fetch(request, { cache: "no-cache" })

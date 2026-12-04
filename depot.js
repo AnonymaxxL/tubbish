@@ -235,21 +235,37 @@ const CHOIX = "tubbish-choix-en-cours";
 el("fichier").addEventListener("click", () => sessionStorage.setItem(CHOIX, "1"));
 el("fichier").addEventListener("cancel", () => sessionStorage.removeItem(CHOIX));
 
-el("fichier").addEventListener("change", async (event) => {
-  sessionStorage.removeItem(CHOIX);
-  const champ = event.target;
-  const fichier = champ.files[0];
-  if (!fichier) {
-    afficher("Aucun fichier reçu. Réessaie, ou choisis-le depuis ta galerie.");
-    return;
-  }
+// Envoie les fichiers un par un
+async function lancer(fichiers) {
+  const champ = el("fichier");
   champ.disabled = true;
-  afficher(`Fichier choisi : ${fichier.name} (${taille(fichier.size)}). Vérification…`);
-  try { await envoyer(fichier); } catch (erreur) { afficher(erreur.message); }
+  for (const fichier of fichiers) {
+    afficher(`Fichier choisi : ${fichier.name} (${taille(fichier.size)}). Vérification…`);
+    try { await envoyer(fichier); } catch (erreur) { afficher(fichiers.length > 1 ? `${fichier.name} : ${erreur.message}` : erreur.message); }
+  }
   el("progression").hidden = true;
   champ.value = "";
   champ.disabled = false;
+}
+
+el("fichier").addEventListener("change", (event) => {
+  sessionStorage.removeItem(CHOIX);
+  const fichiers = [...event.target.files];
+  if (!fichiers.length) {
+    afficher("Aucun fichier reçu. Réessaie, ou choisis-le depuis ta galerie.");
+    return;
+  }
+  lancer(fichiers);
 });
+
+// Fichiers reçus par le menu « Partager » du téléphone
+async function envoyerPartages() {
+  let recus;
+  try { recus = (await memoire.lire("partages")) || []; } catch { return; }
+  if (!recus.length) return;
+  await memoire.ecrire("partages", []);
+  await lancer(recus);
+}
 
 // 5. Cette page est réservée aux personnes connectées
 async function ouvrirDepot() {
@@ -265,6 +281,7 @@ async function ouvrirDepot() {
   fetch(`${API_URL}/health`).catch(() => {}); // réveille le serveur à l'avance
   await lister();
   await reprendreEnvois();
+  await envoyerPartages();
   if (sessionStorage.getItem(CHOIX)) {
     sessionStorage.removeItem(CHOIX);
     afficher("La page s'est rechargée pendant le choix du fichier, il n'a pas été reçu. Prends d'abord la photo avec l'appareil photo, puis choisis-la dans la galerie.");
