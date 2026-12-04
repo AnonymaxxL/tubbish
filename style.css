@@ -98,6 +98,16 @@ footer a:hover { color: var(--accent); }
 .faq summary { color: var(--titre); font-weight: 600; cursor: pointer; }
 .faq p { margin-top: 10px; }
 
+/* Appareil photo dans la page */
+#photo { margin-top: 12px; width: 100%; }
+.camera { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: #000; }
+.camera[hidden] { display: none; }
+.camera video { flex: 1; min-height: 0; width: 100%; object-fit: contain; background: #000; }
+.camera .message { padding: 0 16px; text-align: center; }
+.camera-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px; }
+.camera-actions .button { width: auto; flex: 1; }
+.camera-ouverte { overflow: hidden; }
+
 /* 6. Téléphone : tout passe sur une colonne */
 @media (max-width: 760px) {
   .hero { padding-block: 48px; }

@@ -24,6 +24,7 @@
       <h1>Mon dépôt</h1>
       <p id="email" class="email"></p>
       <label class="button choisir">Envoyer un fichier<input id="fichier" type="file" multiple></label>
+      <button class="button button-line" type="button" id="photo">Prendre une photo ou une vidéo</button>
       <p class="aide">2 Go maximum par fichier, 3 Go au total. Vidéos de 15 s à 30 min. Suppression après 7 jours.</p>
       <progress id="progression" max="100" value="0" hidden></progress>
       <p id="message" class="message" role="status"></p>
@@ -34,6 +35,17 @@
     </section>
   </main>
 
+  <div id="camera" class="camera" role="dialog" aria-label="Appareil photo" hidden>
+    <video id="apercu" playsinline muted autoplay></video>
+    <p id="camera-info" class="message" role="status"></p>
+    <div class="camera-actions">
+      <button type="button" id="camera-fermer" class="link-button">Fermer</button>
+      <button type="button" id="camera-photo" class="button">Photo</button>
+      <button type="button" id="camera-video" class="button button-line">Filmer</button>
+      <button type="button" id="camera-tourner" class="link-button">Tourner</button>
+    </div>
+  </div>
+
   <footer><nav class="liens" aria-label="Informations légales"><a href="mentions-legales.html">Mentions légales</a><a href="conditions.html">Conditions d'utilisation</a><a href="confidentialite.html">Confidentialité</a></nav></footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
@@ -41,5 +53,6 @@
   <script src="memoire.js"></script>
   <script src="commun.js"></script>
   <script src="depot.js"></script>
+  <script src="camera.js"></script>
 </body>
 </html>
