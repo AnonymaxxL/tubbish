@@ -3,14 +3,39 @@
 const appareils = { actif: false, liste: [], moi: null };
 const nomAppareil = (id) => appareils.liste.find((a) => a.id === id)?.name || null;
 
-function nomParDefaut() {
+// Noms génériques : seuls ceux-là sont remplacés automatiquement, jamais un nom choisi par la personne
+const NOMS_GENERIQUES = ["iPhone", "iPad", "Téléphone Android", "Tablette Android", "Ordinateur Windows", "Mac", "Ordinateur Linux", "Mon appareil", "Appareil"];
+
+// Marque d'après le code du modèle (donné par Chrome sur Android)
+const MARQUES = [
+  [/^(SM|GT|SC|SCG)-/i, "Samsung"], [/^Pixel/i, "Google"], [/^(Redmi|POCO|Mi )/i, "Xiaomi"],
+  [/^CPH/i, "OPPO"], [/^RMX/i, "realme"], [/^moto/i, "Motorola"], [/^(TECNO|Infinix|itel)/i, ""],
+  [/^(LE|NE|IN|KB|HD|GM|CPH)\d{4}$/i, "OnePlus"], [/^(HUAWEI|HONOR)/i, ""],
+];
+
+function marqueAndroid(modele) {
+  modele = (modele || "").trim();
+  if (!modele) return null;
+  const trouve = MARQUES.find(([motif]) => motif.test(modele));
+  if (!trouve) return modele; // modèle inconnu : on l'affiche tel quel
+  return trouve[1] ? `${trouve[1]} ${modele}` : modele;
+}
+
+async function nomParDefaut() {
   const ua = navigator.userAgent;
+  let infos = {};
+  try { infos = (await navigator.userAgentData?.getHighEntropyValues(["model", "platformVersion"])) || {}; } catch { /* non pris en charge */ }
   if (/iPhone/.test(ua)) return "iPhone";
   if (/iPad/.test(ua)) return "iPad";
-  if (/Android/.test(ua)) return /Mobile/.test(ua) ? "Téléphone Android" : "Tablette Android";
-  if (/Windows/.test(ua)) return "Ordinateur Windows";
-  if (/Macintosh/.test(ua)) return "Mac";
-  if (/Linux/.test(ua)) return "Ordinateur Linux";
+  if (/Android/.test(ua)) return marqueAndroid(infos.model) || (/Mobile/.test(ua) ? "Téléphone Android" : "Tablette Android");
+  const navigateur = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "";
+  const suite = navigateur ? ` (${navigateur})` : "";
+  if (/Windows/.test(ua)) {
+    const version = parseInt(infos.platformVersion, 10);
+    return `PC Windows${version >= 13 ? " 11" : version > 0 ? " 10" : ""}${suite}`;
+  }
+  if (/Macintosh/.test(ua)) return `Mac${suite}`;
+  if (/Linux/.test(ua)) return `Ordinateur Linux${suite}`;
   return "Mon appareil";
 }
 
@@ -21,8 +46,13 @@ async function chargerAppareils() {
     const cle = `tubbish-appareil-${data.session.user.id}`;
     let connu = null;
     try { connu = localStorage.getItem(cle); } catch { /* stockage indisponible */ }
-    let moi = await serveur("/devices", "POST", connu ? { id: connu } : { name: nomParDefaut() });
-    if (connu && moi.id !== connu) moi = await serveur("/devices", "POST", { id: moi.id, name: nomParDefaut() });
+    const nomProbable = await nomParDefaut();
+    let moi = await serveur("/devices", "POST", connu ? { id: connu } : { name: nomProbable });
+    if (connu && moi.id !== connu) moi = await serveur("/devices", "POST", { id: moi.id, name: nomProbable });
+    // Un nom générique (ancienne version) est remplacé par un nom plus précis
+    else if (connu && NOMS_GENERIQUES.includes(moi.name) && moi.name !== nomProbable) {
+      moi = await serveur("/devices", "POST", { id: moi.id, name: nomProbable });
+    }
     if (!moi?.id) throw new Error("appareil non enregistré");
     try { localStorage.setItem(cle, moi.id); } catch { /* sans importance */ }
     const lecture = await client.from("devices").select("id, name").order("created_at");
@@ -73,9 +103,11 @@ function afficherAppareils() {
   });
 
   ligne(radio("", "Tous mes appareils (mon dépôt)"));
+  const moi = appareils.liste.find((a) => a.id === appareils.moi);
+  if (moi) ligne(radio(moi.id, `Seulement cet appareil : ${moi.name}`), renommer(moi));
   for (const appareil of appareils.liste.filter((a) => a.id !== appareils.moi)) {
     ligne(
-      radio(appareil.id, appareil.name),
+      radio(appareil.id, `Seulement ${appareil.name}`),
       renommer(appareil),
       petit("Retirer", async () => {
         if (!confirm(`Retirer « ${appareil.name} » de tes appareils ?`)) return;
@@ -84,12 +116,6 @@ function afficherAppareils() {
         await lister();
       }),
     );
-  }
-  const moi = appareils.liste.find((a) => a.id === appareils.moi);
-  if (moi) {
-    const nom = document.createElement("span");
-    nom.textContent = `Cet appareil : ${moi.name}`;
-    ligne(nom, renommer(moi));
   }
   choix.replaceChildren(...lignes);
   if (!choix.querySelector("input:checked")) choix.querySelector("input").checked = true;

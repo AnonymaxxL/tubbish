@@ -31,9 +31,11 @@ async function lister() {
   if (signature === signatureListe) return;
   signatureListe = signature;
 
-  data.sort((a, b) => (b.to_device === appareils.moi) - (a.to_device === appareils.moi));
-  el("vide").hidden = data.length > 0;
-  el("liste").replaceChildren(...data.map((fichier) => {
+  // Un fichier envoyé vers un appareil n'apparaît que sur cet appareil
+  const visibles = data.filter((f) => !f.to_device || f.to_device === appareils.moi);
+  visibles.sort((a, b) => (b.to_device === appareils.moi) - (a.to_device === appareils.moi));
+  el("vide").hidden = visibles.length > 0;
+  el("liste").replaceChildren(...visibles.map((fichier) => {
     const jours = Math.ceil((new Date(fichier.expires_at) - Date.now()) / 86400000);
     const ligne = document.createElement("li");
     const tete = document.createElement("div");
@@ -47,17 +49,12 @@ async function lister() {
     infos.textContent = `${taille(fichier.size)} · expire dans ${jours} jour${jours > 1 ? "s" : ""} au plus`;
     textes.append(nom, infos);
 
-    const de = nomAppareil(fichier.from_device);
-    const pour = nomAppareil(fichier.to_device);
-    if (fichier.to_device && fichier.to_device === appareils.moi) {
+    if (fichier.to_device) {
+      const de = nomAppareil(fichier.from_device);
       const badge = document.createElement("span");
       badge.className = "badge";
-      badge.textContent = de ? `Pour cet appareil, de ${de}` : "Pour cet appareil";
+      badge.textContent = fichier.from_device === appareils.moi || !de ? "Seulement sur cet appareil" : `Reçu de ${de}`;
       textes.append(badge);
-    } else if (de || pour) {
-      const trajet = document.createElement("span");
-      trajet.textContent = [de && `De : ${de}`, pour && `Pour : ${pour}`].filter(Boolean).join(" · ");
-      textes.append(trajet);
     }
 
     const peutVoir = apercuPossible(fichier.mime);
@@ -279,7 +276,9 @@ async function envoyer(fichier) {
     relacherEcran();
   }
   const pour = corps.to_device && nomAppareil(corps.to_device);
-  afficher(pour ? `Fichier envoyé vers « ${pour} ».` : "Fichier envoyé.");
+  if (!corps.to_device) afficher("Fichier envoyé.");
+  else if (corps.to_device === appareils.moi) afficher("Fichier envoyé sur cet appareil. Il n'apparaîtra pas sur tes autres appareils.");
+  else afficher(`Fichier envoyé vers « ${pour} ». Il apparaît là-bas, pas ici.`);
   await lister();
 }
 
