@@ -10,7 +10,7 @@ async function ouvrirLien() {
     el("infos").textContent = `${taille(fichier.size)} · expire dans ${jours} jour${jours > 1 ? "s" : ""} au plus`;
     preparerSignalement(fichier.name);
     el("contenu").hidden = false;
-    afficher("");
+    afficherSurPage("");
 
     const session = client && (await client.auth.getSession()).data.session;
     if (session) {
@@ -21,7 +21,7 @@ async function ouvrirLien() {
       el("connexion").hidden = el("inscription").hidden = false;
     }
   } catch (erreur) {
-    afficher(erreur.message);
+    afficherSurPage(erreur.message);
   }
 }
 
@@ -46,10 +46,10 @@ el("telecharger").addEventListener("click", async () => {
   el("telecharger").disabled = true;
   try {
     const { url } = await serveur(`/shared/${lien}/download`);
-    afficher("");
+    afficherSurPage("");
     location.assign(url);
   } catch (erreur) {
-    afficher(erreur.message);
+    afficherSurPage(erreur.message);
   }
   el("telecharger").disabled = false;
 });

@@ -12,6 +12,19 @@ function bouton(texte, action) {
 }
 
 let signatureListe = "";
+let dejaVus = null;
+
+// Prévient quand un fichier arrive d'un autre appareil pendant que la page est ouverte
+function annoncerArrivees(fichiers) {
+  const ids = new Set(fichiers.map((f) => f.id));
+  const nouveaux = dejaVus ? fichiers.filter((f) => !dejaVus.has(f.id) && appareils.moi && f.from_device && f.from_device !== appareils.moi) : [];
+  dejaVus = ids;
+  if (!nouveaux.length) return;
+  const de = nomAppareil(nouveaux[0].from_device);
+  afficher(nouveaux.length > 1
+    ? `${nouveaux.length} nouveaux fichiers sont arrivés${de ? ` de ${de}` : ""}.`
+    : `« ${nouveaux[0].name} » vient d'arriver${de ? ` de ${de}` : ""}.`);
+}
 
 async function lireFichiers() {
   const requete = (colonnes) => client.from("files").select(colonnes)
@@ -33,6 +46,7 @@ async function lister() {
 
   // Un fichier envoyé vers un appareil n'apparaît que sur cet appareil
   const visibles = data.filter((f) => !f.to_device || f.to_device === appareils.moi);
+  annoncerArrivees(visibles);
   visibles.sort((a, b) => (b.to_device === appareils.moi) - (a.to_device === appareils.moi));
   el("vide").hidden = visibles.length > 0;
   el("liste").replaceChildren(...visibles.map((fichier) => {
@@ -133,7 +147,7 @@ function transferer(url, fichier, type) {
       if (!event.lengthComputable) return;
       const pourcent = Math.round((event.loaded / event.total) * 100);
       el("progression").value = pourcent;
-      afficher(`Envoi : ${pourcent} %. Garde cette page ouverte.`);
+      afficher(`Envoi : ${pourcent} %. Garde cette page ouverte.`, { attente: true });
     };
     requete.onload = () => (requete.status < 300 ? resolve() : echec());
     requete.onerror = requete.onabort = echec;
@@ -179,7 +193,7 @@ function suivre(envoi, nom, total) {
       el("progression").value = pourcent;
       if (envoi.result === "success") resolve();
       else if (envoi.result === "failure") reject(Object.assign(new Error(`L'envoi de « ${nom} » a échoué. Réessaie.`), { rienEnvoye: !envoi.uploaded }));
-      else afficher(`Envoi : ${pourcent} %. Tu peux quitter la page, l'envoi continue.`);
+      else afficher(`Envoi : ${pourcent} %. Tu peux quitter la page, l'envoi continue.`, { attente: true });
     };
     envoi.addEventListener("progress", maj);
     maj();
@@ -225,7 +239,7 @@ async function reprendreEnvois() {
   for (const [id, infos] of Object.entries(envois)) {
     const suivi = await reg?.backgroundFetch.get(id).catch(() => undefined);
     if (suivi && suivi.result === "") {
-      afficher(`Envoi de « ${infos.nom} » en cours en arrière-plan…`);
+      afficher(`Envoi de « ${infos.nom} » en cours en arrière-plan…`, { attente: true });
       suivre(suivi, infos.nom, 1).then(() => reprendreEnvois(), () => reprendreEnvois());
       continue;
     }
@@ -241,7 +255,7 @@ async function reprendreEnvois() {
     await lister();
   }
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && !el("fichier").disabled) reprendreEnvois(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !el("fichier").disabled) { reprendreEnvois(); lister(); } });
 
 async function envoyer(fichier) {
   if (!fichier.size) throw new Error("Ce fichier est vide.");
@@ -252,7 +266,7 @@ async function envoyer(fichier) {
       throw new Error("La vidéo doit durer entre 15 secondes et 30 minutes.");
     }
   }
-  afficher("Préparation de l'envoi…");
+  afficher("Préparation de l'envoi…", { attente: true });
   const corps = { name: fichier.name.slice(-255), size: fichier.size, mime: fichier.type };
   if (appareils.actif) {
     corps.from_device = appareils.moi;
@@ -294,7 +308,7 @@ async function lancer(fichiers) {
   const champ = el("fichier");
   champ.disabled = el("envoyer").disabled = true;
   for (const fichier of fichiers) {
-    afficher(`Fichier choisi : ${fichier.name} (${taille(fichier.size)}). Vérification…`);
+    afficher(`Fichier choisi : ${fichier.name} (${taille(fichier.size)}). Vérification…`, { attente: true });
     try { await envoyer(fichier); } catch (erreur) { afficher(fichiers.length > 1 ? `${fichier.name} : ${erreur.message}` : erreur.message); }
   }
   el("progression").hidden = true;

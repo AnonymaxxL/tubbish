@@ -1,7 +1,63 @@
 // Outils partagés par "Mon dépôt" et par la page d'un lien
 const GO = 1024 ** 3;
 const el = (id) => document.getElementById(id);
-const afficher = (texte) => { el("message").textContent = texte; };
+
+// Message fixe dans la page (page d'un lien partagé)
+const afficherSurPage = (texte) => { el("message").textContent = texte; };
+
+// Notifications : un petit message en bas de l'écran, qui disparaît seul.
+// { attente: true } le garde affiché jusqu'au message suivant (envoi en cours...).
+let notification = null;
+let minuteurNotification = null;
+
+function conteneurNotifications() {
+  let conteneur = el("notifications");
+  if (!conteneur) {
+    conteneur = document.createElement("div");
+    conteneur.id = "notifications";
+    conteneur.setAttribute("role", "status");
+    conteneur.setAttribute("aria-live", "polite");
+    if ("popover" in conteneur) conteneur.popover = "manual"; // passe au-dessus des fenêtres ouvertes
+    document.body.append(conteneur);
+  }
+  return conteneur;
+}
+
+function fermerNotification() {
+  clearTimeout(minuteurNotification);
+  const ancienne = notification;
+  notification = null;
+  if (!ancienne) return;
+  ancienne.classList.remove("visible");
+  setTimeout(() => {
+    ancienne.remove();
+    if (!notification) try { el("notifications")?.hidePopover?.(); } catch { /* déjà fermé */ }
+  }, 200);
+}
+
+function afficher(texte, { attente = false } = {}) {
+  if (!texte) return fermerNotification();
+  const conteneur = conteneurNotifications();
+  if (!notification) {
+    notification = document.createElement("div");
+    notification.className = "notification";
+    const message = document.createElement("span");
+    const fermer = document.createElement("button");
+    fermer.type = "button";
+    fermer.textContent = "×";
+    fermer.setAttribute("aria-label", "Fermer");
+    fermer.addEventListener("click", fermerNotification);
+    notification.addEventListener("click", fermerNotification);
+    notification.append(message, fermer);
+    conteneur.replaceChildren(notification);
+    // Remis en haut de la pile, au-dessus d'une fenêtre ouverte entre-temps
+    try { conteneur.hidePopover?.(); conteneur.showPopover?.(); } catch { /* sans importance */ }
+    requestAnimationFrame(() => notification?.classList.add("visible"));
+  }
+  notification.firstChild.textContent = texte;
+  clearTimeout(minuteurNotification);
+  if (!attente) minuteurNotification = setTimeout(fermerNotification, Math.min(9000, Math.max(4000, texte.length * 70)));
+}
 
 // Parler au serveur, avec la session si la personne est connectée
 async function serveur(chemin, method = "GET", corps) {
@@ -10,7 +66,8 @@ async function serveur(chemin, method = "GET", corps) {
   if (data.session) entetes.Authorization = `Bearer ${data.session.access_token}`;
 
   // Le serveur gratuit s'endort : on prévient si la réponse tarde
-  const attente = setTimeout(() => afficher("Le serveur se réveille, patiente environ une minute…"), 4000);
+  let reveil = false;
+  const attente = setTimeout(() => { reveil = true; afficher("Le serveur se réveille, patiente environ une minute…", { attente: true }); }, 4000);
   let reponse;
   try {
     reponse = await fetch(API_URL + chemin, {
@@ -22,6 +79,7 @@ async function serveur(chemin, method = "GET", corps) {
     throw new Error("Le serveur ne répond pas. Réessaie dans un instant.");
   } finally {
     clearTimeout(attente);
+    if (reveil) afficher("");
   }
   const resultat = await reponse.json().catch(() => ({}));
   if (!reponse.ok) {
