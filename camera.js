@@ -7,12 +7,15 @@
   const ecran = el("camera");
   const apercu = el("apercu");
   const info = el("camera-info");
-  const boutonPhoto = el("camera-photo");
-  const boutonVideo = el("camera-video");
+  const declencheur = el("camera-declencheur");
+  const modePhoto = el("mode-photo");
+  const modeVideo = el("mode-video");
+  const tourner = el("camera-tourner");
   const MIN = 15;
   const MAX = 30 * 60;
   let flux = null;
   let cote = "environment";
+  let mode = "photo";
   let enregistreur = null;
   let morceaux = [];
   let octets = 0;
@@ -35,7 +38,7 @@
       catch { info.textContent = "Impossible d'ouvrir la caméra. Autorise-la dans les réglages du navigateur."; return false; }
     }
     apercu.srcObject = flux;
-    boutonVideo.disabled = !window.MediaRecorder;
+    modeVideo.disabled = !window.MediaRecorder;
     return true;
   }
 
@@ -49,15 +52,35 @@
   async function ouvrir() {
     ecran.hidden = false;
     document.body.classList.add("camera-ouverte");
-    info.textContent = "";
-    boutonVideo.textContent = "Filmer";
+    reinitialiser();
     await demarrer();
+  }
+
+  // Remet l'écran dans son état de départ : mode photo, tout est cliquable
+  function reinitialiser() {
+    clearInterval(minuteur);
+    enregistreur = null;
+    info.textContent = "";
+    tourner.disabled = false;
+    modePhoto.disabled = false;
+    modeVideo.disabled = !window.MediaRecorder;
+    choisirMode("photo");
+  }
+
+  function choisirMode(nouveau) {
+    mode = nouveau;
+    modePhoto.setAttribute("aria-pressed", String(mode === "photo"));
+    modeVideo.setAttribute("aria-pressed", String(mode === "video"));
+    declencheur.disabled = false;
+    declencheur.textContent = mode === "photo" ? "Prendre la photo" : "Démarrer";
+    info.textContent = mode === "video" ? `Minimum ${MIN} secondes, maximum 30 minutes.` : "";
   }
 
   function fermer() {
     if (enregistreur?.state === "recording") { enregistreur.onstop = null; enregistreur.stop(); }
     enregistreur = null;
     arreter();
+    reinitialiser();
     ecran.hidden = true;
     document.body.classList.remove("camera-ouverte");
   }
@@ -67,7 +90,7 @@
     lancer([fichier]);
   }
 
-  boutonPhoto.addEventListener("click", () => {
+  function prendrePhoto() {
     if (!flux || !apercu.videoWidth) return;
     const toile = document.createElement("canvas");
     toile.width = apercu.videoWidth;
@@ -77,7 +100,7 @@
       if (!blob) { info.textContent = "La photo n'a pas pu être prise. Réessaie."; return; }
       envoyerFichier(new File([blob], nom("jpg"), { type: "image/jpeg" }));
     }, "image/jpeg", 0.92);
-  });
+  }
 
   function formatVideo() {
     return ["video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]
@@ -92,7 +115,7 @@
     envoyerFichier(fichier);
   }
 
-  boutonVideo.addEventListener("click", () => {
+  function demarrerOuArreter() {
     if (enregistreur?.state === "recording") {
       if ((Date.now() - depart) / 1000 < MIN) return;
       enregistreur.stop();
@@ -112,18 +135,23 @@
     enregistreur.onstop = finirEnregistrement;
     enregistreur.start(1000);
     depart = Date.now();
-    boutonPhoto.disabled = true;
-    el("camera-tourner").disabled = true;
+    modePhoto.disabled = modeVideo.disabled = tourner.disabled = true;
     minuteur = setInterval(() => {
       const s = Math.floor((Date.now() - depart) / 1000);
       const duree = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
       info.textContent = s < MIN ? `Enregistrement ${duree}. Minimum ${MIN} secondes.` : `Enregistrement ${duree}. Appuie sur Arrêter pour envoyer.`;
-      boutonVideo.textContent = s < MIN ? `Arrêter (${MIN - s} s)` : "Arrêter";
+      declencheur.textContent = s < MIN ? `Arrêter (${MIN - s} s)` : "Arrêter";
       if (s >= MAX && enregistreur?.state === "recording") enregistreur.stop();
     }, 500);
-  });
+    declencheur.textContent = `Arrêter (${MIN} s)`;
+  }
 
-  el("camera-tourner").addEventListener("click", async () => {
+  declencheur.addEventListener("click", () => (mode === "photo" ? prendrePhoto() : demarrerOuArreter()));
+  modePhoto.addEventListener("click", () => choisirMode("photo"));
+  modeVideo.addEventListener("click", () => choisirMode("video"));
+
+
+  tourner.addEventListener("click", async () => {
     cote = cote === "environment" ? "user" : "environment";
     await demarrer();
   });

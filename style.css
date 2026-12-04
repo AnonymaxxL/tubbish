@@ -104,6 +104,10 @@ footer a:hover { color: var(--accent); }
 .camera[hidden] { display: none; }
 .camera video { flex: 1; min-height: 0; width: 100%; object-fit: contain; background: #000; }
 .camera .message { padding: 0 16px; text-align: center; }
+.camera-modes { display: flex; justify-content: center; gap: 8px; padding: 12px 16px 0; }
+.camera-modes button { min-height: 40px; padding: 6px 20px; border: 1px solid var(--ligne); border-radius: 999px; background: transparent; color: var(--texte); font: inherit; cursor: pointer; }
+.camera-modes button[aria-pressed="true"] { border-color: var(--accent); color: var(--titre); }
+.camera-modes button:disabled { opacity: 0.4; }
 .camera-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px; }
 .camera-actions .button { width: auto; flex: 1; }
 .camera-ouverte { overflow: hidden; }
