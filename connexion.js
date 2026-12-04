@@ -56,13 +56,41 @@ if (!client) {
 }
 
 // 4. Après l'inscription : un écran qui invite à consulter sa boîte mail
-const redirection = new URL(retour, location.href).href;
+// Le lien de l'e-mail ouvre une page de confirmation : l'appareil d'origine continue de son côté
+const redirection = new URL(`confirme.html${suite && `?${suite}`}`, location.href).href;
 const ecran = document.getElementById("verifier");
 const renvoyer = document.getElementById("renvoyer");
 let adresse = "";
 
-function attendreConfirmation(destinataire) {
+// L'appareil d'origine vérifie de temps en temps si l'adresse est confirmée,
+// où que le lien ait été ouvert. Le mot de passe reste en mémoire, jamais enregistré.
+let sondage;
+function surveillerConfirmation(identifiants) {
+  clearInterval(sondage);
+  let enCours = false;
+  let dernier = 0;
+  const debut = Date.now();
+  const verifier = async () => {
+    if (enCours || document.hidden || Date.now() - dernier < 5000) return;
+    if (Date.now() - debut > 30 * 60 * 1000) return clearInterval(sondage);
+    enCours = true;
+    dernier = Date.now();
+    const { data, error } = await client.auth.signInWithPassword(identifiants);
+    enCours = false;
+    if (data?.session) {
+      clearInterval(sondage);
+      location.assign(retour);
+    } else if (error && error.code !== "email_not_confirmed") {
+      clearInterval(sondage);
+    }
+  };
+  sondage = setInterval(verifier, 12000);
+  document.addEventListener("visibilitychange", verifier);
+}
+
+function attendreConfirmation(destinataire, motDePasse) {
   adresse = destinataire;
+  if (motDePasse) surveillerConfirmation({ email: destinataire, password: motDePasse });
   document.title = "Consulte ta boîte mail | Tubbish";
   document.getElementById("destinataire").textContent = adresse;
   document.getElementById("retour-connexion").href = `connexion.html${suite && `?${suite}`}`;
@@ -97,8 +125,8 @@ formulaire.addEventListener("submit", async (event) => {
     : await client.auth.signInWithPassword(identifiants);
   bouton.disabled = false;
 
-  if (error?.code === "email_not_confirmed") attendreConfirmation(identifiants.email);
+  if (error?.code === "email_not_confirmed") attendreConfirmation(identifiants.email, identifiants.password);
   else if (error) afficher(ERREURS[error.code] || "Une erreur est survenue. Réessaie dans un instant.");
   else if (data.session) location.assign(retour);
-  else attendreConfirmation(identifiants.email);
+  else attendreConfirmation(identifiants.email, identifiants.password);
 });

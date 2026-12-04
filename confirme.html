@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Adresse confirmée | Tubbish</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="style.css">
+  <meta name="theme-color" content="#101216">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="header">
+    <a class="brand" href="index.html">Tubbish<span>.</span></a>
+    <nav><a href="index.html">Accueil</a></nav>
+  </header>
+
+  <main class="page">
+    <p id="chargement" role="status">Vérification du lien…</p>
+
+    <section id="reussi" hidden>
+      <h1>Adresse confirmée</h1>
+      <p>Ton compte est activé.</p>
+      <p>Si tu t'es inscrit sur un autre appareil, par exemple ton ordinateur, <strong>retourne dessus</strong> : il se connecte tout seul en quelques secondes.</p>
+      <a class="button" id="continuer" href="depot.html">Continuer sur cet appareil</a>
+    </section>
+
+    <section id="echec" hidden>
+      <h1>Ce lien n'est plus valable</h1>
+      <p>Il a déjà été utilisé ou il a expiré. Si ton compte est déjà activé, connecte-toi. Sinon, demande un nouvel e-mail depuis l'écran d'inscription.</p>
+      <a class="button" id="connexion" href="connexion.html">Se connecter</a>
+    </section>
+  </main>
+
+  <footer><nav class="liens" aria-label="Informations légales"><a href="mentions-legales.html">Mentions légales</a><a href="conditions.html">Conditions d'utilisation</a><a href="confidentialite.html">Confidentialité</a></nav></footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+  <script src="config.js"></script>
+  <script src="confirme.js"></script>
+</body>
+</html>
