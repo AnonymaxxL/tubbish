@@ -156,7 +156,7 @@
     await demarrer();
   });
   el("camera-fermer").addEventListener("click", fermer);
-  ouvrirBouton.addEventListener("click", ouvrir);
+  ouvrirBouton.addEventListener("click", async () => { if (await demanderDestination()) ouvrir(); });
   // Si on quitte la page, la caméra est coupée
   document.addEventListener("visibilitychange", () => { if (document.hidden && !ecran.hidden && enregistreur?.state !== "recording") fermer(); });
 })();

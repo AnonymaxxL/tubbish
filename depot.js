@@ -259,7 +259,7 @@ async function envoyer(fichier) {
   const corps = { name: fichier.name.slice(-255), size: fichier.size, mime: fichier.type };
   if (appareils.actif) {
     corps.from_device = appareils.moi;
-    if (el("destination").value) corps.to_device = el("destination").value;
+    if (destination) corps.to_device = destination;
   }
   const envoi = await serveur("/uploads", "POST", corps);
   try {
@@ -287,19 +287,21 @@ async function envoyer(fichier) {
 // on le note pour pouvoir l'expliquer au lieu de ne rien afficher
 const CHOIX = "tubbish-choix-en-cours";
 el("fichier").addEventListener("click", () => sessionStorage.setItem(CHOIX, "1"));
+el("envoyer").addEventListener("click", async () => { if (await demanderDestination()) el("fichier").click(); });
 el("fichier").addEventListener("cancel", () => sessionStorage.removeItem(CHOIX));
 
 // Envoie les fichiers un par un
 async function lancer(fichiers) {
   const champ = el("fichier");
-  champ.disabled = true;
+  champ.disabled = el("envoyer").disabled = true;
   for (const fichier of fichiers) {
     afficher(`Fichier choisi : ${fichier.name} (${taille(fichier.size)}). Vérification…`);
     try { await envoyer(fichier); } catch (erreur) { afficher(fichiers.length > 1 ? `${fichier.name} : ${erreur.message}` : erreur.message); }
   }
   el("progression").hidden = true;
   champ.value = "";
-  champ.disabled = false;
+  champ.disabled = el("envoyer").disabled = false;
+  destination = "";
 }
 
 el("fichier").addEventListener("change", (event) => {

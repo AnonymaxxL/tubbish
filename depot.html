@@ -23,11 +23,9 @@
     <section id="contenu" hidden>
       <h1>Mon dépôt</h1>
       <p id="email" class="email"></p>
-      <label class="button choisir">Envoyer un fichier<input id="fichier" type="file" multiple></label>
+      <button class="button choisir" type="button" id="envoyer">Envoyer un fichier</button>
+      <input id="fichier" type="file" multiple hidden>
       <button class="button button-line" type="button" id="photo">Prendre une photo ou une vidéo</button>
-      <label id="destination-bloc" class="destination" hidden>Envoyer vers
-        <select id="destination"></select>
-      </label>
       <p class="aide">2 Go maximum par fichier, 3 Go au total. Vidéos de 15 s à 30 min. Suppression après 7 jours.</p>
       <progress id="progression" max="100" value="0" hidden></progress>
       <p id="message" class="message" role="status"></p>
@@ -35,11 +33,6 @@
       <div id="vide" class="vide" hidden>
         <h2>Ton dépôt est vide</h2>
       </div>
-      <details id="appareils-bloc" class="appareils" hidden>
-        <summary>Mes appareils</summary>
-        <p class="aide">Chaque téléphone ou ordinateur connecté à ton compte. Choisis « Envoyer vers » pour déposer un fichier directement sur l'un d'eux.</p>
-        <ul id="appareils-liste" class="liste"></ul>
-      </details>
     </section>
   </main>
 
@@ -56,6 +49,15 @@
       <button type="button" id="camera-tourner" class="link-button">Tourner</button>
     </div>
   </div>
+
+  <dialog id="destination-bloc" class="destination" aria-labelledby="destination-titre">
+    <h2 id="destination-titre">Envoyer vers</h2>
+    <div id="destination-choix" class="destination-choix"></div>
+    <div class="destination-actions">
+      <button type="button" id="destination-ok" class="button">Continuer</button>
+      <button type="button" id="destination-annuler" class="link-button">Annuler</button>
+    </div>
+  </dialog>
 
   <div id="visionneuse" class="camera visionneuse" role="dialog" aria-label="Aperçu" hidden>
     <p id="visionneuse-titre" class="message"></p>

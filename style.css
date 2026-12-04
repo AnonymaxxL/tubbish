@@ -101,9 +101,17 @@ footer a:hover { color: var(--accent); }
 /* Appareils et aperçu */
 select { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--ligne); border-radius: 6px; background: var(--surface); color: var(--titre); font: inherit; }
 select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.destination { margin-top: 12px; }
-.appareils { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--ligne); }
-.appareils summary { color: var(--titre); font-weight: 600; cursor: pointer; }
+dialog.destination { width: min(440px, calc(100vw - 32px)); margin: auto; padding: 20px; border: 1px solid var(--ligne); border-radius: 12px; background: var(--surface); color: var(--texte); }
+dialog.destination::backdrop { background: rgba(0, 0, 0, 0.7); }
+.destination h2 { margin-bottom: 14px; font-size: 1.3rem; }
+.destination-choix { display: grid; gap: 4px; }
+.destination-ligne { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--ligne); }
+.destination-ligne:first-child { border-top: 0; }
+.destination-ligne label { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; }
+.destination-ligne input { width: 20px; min-height: 20px; flex: none; accent-color: var(--accent); }
+.destination-ligne .link-button { padding: 8px 6px; color: var(--accent); font-size: 0.85rem; }
+.destination-actions { display: grid; gap: 8px; margin-top: 16px; text-align: center; }
+.destination-actions .button { width: 100%; }
 .ligne-fichier { display: flex; align-items: center; gap: 12px; }
 .liste .vignette { position: relative; display: grid; place-items: center; flex: none; width: 64px; height: 64px; min-height: 0; padding: 0; overflow: hidden; border-radius: 8px; color: var(--texte); font-size: 0.75rem; font-weight: 700; }
 .liste div.vignette { cursor: default; }
