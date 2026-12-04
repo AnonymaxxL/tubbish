@@ -166,8 +166,12 @@ function relacherEcran() {
   verrou = null;
 }
 
+// Seulement sur téléphone ou tablette : sur ordinateur, l'envoi classique continue très bien
+// quand on change d'onglet, et il affiche sa progression dans la page.
+const surMobile = () => !!navigator.userAgentData?.mobile || /Android|iPhone|iPad/.test(navigator.userAgent);
+
 async function enregistrement() {
-  if (!("BackgroundFetchManager" in self) || !("serviceWorker" in navigator)) return null;
+  if (!surMobile() || !("BackgroundFetchManager" in self) || !("serviceWorker" in navigator)) return null;
   try {
     const pret = await Promise.race([navigator.serviceWorker.ready, new Promise((_, non) => setTimeout(non, 3000))]);
     return pret.backgroundFetch ? pret : null;
@@ -222,10 +226,12 @@ async function envoyerEnFond(envoi, fichier) {
   }
   try {
     await suivre(suivi, fichier.name, fichier.size);
-  } catch (erreur) {
-    // Rien n'est parti : on retente avec l'envoi classique plutôt que d'échouer
-    if (erreur.rienEnvoye) return false;
-    throw erreur;
+  } catch {
+    // L'envoi en arrière-plan a échoué : le fichier est encore là, on passe à l'envoi classique
+    // (et on oublie l'envoi raté, sinon il serait supprimé à la prochaine ouverture)
+    try { await suivi.abort(); } catch { /* déjà terminé */ }
+    await oublierEnvoi(envoi.id);
+    return false;
   }
   return true;
 }
