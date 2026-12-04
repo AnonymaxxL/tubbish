@@ -11,24 +11,71 @@ function bouton(texte, action) {
   return b;
 }
 
+let signatureListe = "";
+
+async function lireFichiers() {
+  const requete = (colonnes) => client.from("files").select(colonnes)
+    .eq("uploaded", true).order("created_at", { ascending: false });
+  let lecture = await requete("id, name, size, mime, expires_at, share_token, from_device, to_device");
+  // Avant la mise en place des appareils, ces colonnes n'existent pas encore
+  if (lecture.error) lecture = await requete("id, name, size, mime, expires_at, share_token");
+  return lecture;
+}
+
 async function lister() {
-  const { data, error } = await client.from("files")
-    .select("id, name, size, expires_at, share_token")
-    .eq("uploaded", true)
-    .order("created_at", { ascending: false });
+  const { data, error } = await lireFichiers();
   if (error) return afficher("Impossible de lire ton dépôt. Recharge la page.");
 
+  // Rien n'a changé : on ne redessine pas (évite de recharger les vignettes)
+  const signature = JSON.stringify([data, appareils.liste, appareils.moi]);
+  if (signature === signatureListe) return;
+  signatureListe = signature;
+
+  data.sort((a, b) => (b.to_device === appareils.moi) - (a.to_device === appareils.moi));
   el("vide").hidden = data.length > 0;
   el("liste").replaceChildren(...data.map((fichier) => {
     const jours = Math.ceil((new Date(fichier.expires_at) - Date.now()) / 86400000);
     const ligne = document.createElement("li");
+    const tete = document.createElement("div");
+    const textes = document.createElement("div");
     const nom = document.createElement("strong");
     const infos = document.createElement("span");
     const actions = document.createElement("div");
+    tete.className = "ligne-fichier";
+    textes.className = "texte-fichier";
     nom.textContent = fichier.name;
     infos.textContent = `${taille(fichier.size)} · expire dans ${jours} jour${jours > 1 ? "s" : ""} au plus`;
+    textes.append(nom, infos);
+
+    const de = nomAppareil(fichier.from_device);
+    const pour = nomAppareil(fichier.to_device);
+    if (fichier.to_device && fichier.to_device === appareils.moi) {
+      const badge = document.createElement("span");
+      badge.className = "badge";
+      badge.textContent = de ? `Pour cet appareil, de ${de}` : "Pour cet appareil";
+      textes.append(badge);
+    } else if (de || pour) {
+      const trajet = document.createElement("span");
+      trajet.textContent = [de && `De : ${de}`, pour && `Pour : ${pour}`].filter(Boolean).join(" · ");
+      textes.append(trajet);
+    }
+
+    const peutVoir = apercuPossible(fichier.mime);
+    const vignette = document.createElement(peutVoir ? "button" : "div");
+    vignette.className = "vignette";
+    vignette.textContent = etiquette(fichier);
+    if (peutVoir) {
+      vignette.type = "button";
+      vignette.dataset.fichier = fichier.id;
+      vignette.dataset.mime = fichier.mime;
+      vignette.setAttribute("aria-label", `Aperçu de ${fichier.name}`);
+      vignette.addEventListener("click", () => ouvrirApercu(fichier).catch((erreur) => afficher(erreur.message)));
+    }
+    tete.append(vignette, textes);
+
     actions.className = "actions";
     actions.append(
+      ...(peutVoir ? [bouton("Aperçu", () => ouvrirApercu(fichier))] : []),
       bouton("Télécharger", async () => {
         const { url } = await serveur(`/files/${fichier.id}/download`);
         afficher("");
@@ -58,9 +105,10 @@ async function lister() {
         await lister();
       }),
     );
-    ligne.append(nom, infos, actions);
+    ligne.append(tete, actions);
     return ligne;
   }));
+  remplirVignettes();
 }
 
 // 3. Durée d'une vidéo (null si le navigateur ne sait pas la lire)
@@ -208,7 +256,12 @@ async function envoyer(fichier) {
     }
   }
   afficher("Préparation de l'envoi…");
-  const envoi = await serveur("/uploads", "POST", { name: fichier.name.slice(-255), size: fichier.size, mime: fichier.type });
+  const corps = { name: fichier.name.slice(-255), size: fichier.size, mime: fichier.type };
+  if (appareils.actif) {
+    corps.from_device = appareils.moi;
+    if (el("destination").value) corps.to_device = el("destination").value;
+  }
+  const envoi = await serveur("/uploads", "POST", corps);
   try {
     el("progression").value = 0;
     el("progression").hidden = false;
@@ -225,7 +278,8 @@ async function envoyer(fichier) {
   } finally {
     relacherEcran();
   }
-  afficher("Fichier envoyé.");
+  const pour = corps.to_device && nomAppareil(corps.to_device);
+  afficher(pour ? `Fichier envoyé vers « ${pour} ».` : "Fichier envoyé.");
   await lister();
 }
 
@@ -279,6 +333,7 @@ async function ouvrirDepot() {
   el("chargement").hidden = true;
   el("contenu").hidden = false;
   fetch(`${API_URL}/health`).catch(() => {}); // réveille le serveur à l'avance
+  chargerAppareils().then(() => lister());
   await lister();
   await reprendreEnvois();
   await envoyerPartages();
@@ -297,5 +352,8 @@ el("deconnexion").addEventListener("click", async () => {
   await client?.auth.signOut({ scope: "local" });
   location.replace("index.html");
 });
+
+// Les fichiers envoyés vers cet appareil depuis un autre apparaissent d'eux-mêmes
+setInterval(() => { if (!document.hidden && !el("fichier").disabled && el("contenu").hidden === false) lister(); }, 20000);
 
 ouvrirDepot();

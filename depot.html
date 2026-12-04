@@ -25,6 +25,9 @@
       <p id="email" class="email"></p>
       <label class="button choisir">Envoyer un fichier<input id="fichier" type="file" multiple></label>
       <button class="button button-line" type="button" id="photo">Prendre une photo ou une vidéo</button>
+      <label id="destination-bloc" class="destination" hidden>Envoyer vers
+        <select id="destination"></select>
+      </label>
       <p class="aide">2 Go maximum par fichier, 3 Go au total. Vidéos de 15 s à 30 min. Suppression après 7 jours.</p>
       <progress id="progression" max="100" value="0" hidden></progress>
       <p id="message" class="message" role="status"></p>
@@ -32,6 +35,11 @@
       <div id="vide" class="vide" hidden>
         <h2>Ton dépôt est vide</h2>
       </div>
+      <details id="appareils-bloc" class="appareils" hidden>
+        <summary>Mes appareils</summary>
+        <p class="aide">Chaque téléphone ou ordinateur connecté à ton compte. Choisis « Envoyer vers » pour déposer un fichier directement sur l'un d'eux.</p>
+        <ul id="appareils-liste" class="liste"></ul>
+      </details>
     </section>
   </main>
 
@@ -49,12 +57,20 @@
     </div>
   </div>
 
+  <div id="visionneuse" class="camera visionneuse" role="dialog" aria-label="Aperçu" hidden>
+    <p id="visionneuse-titre" class="message"></p>
+    <div id="visionneuse-contenu" class="visionneuse-contenu"></div>
+    <div class="camera-actions"><button type="button" id="visionneuse-fermer" class="button">Fermer</button></div>
+  </div>
+
   <footer><nav class="liens" aria-label="Informations légales"><a href="mentions-legales.html">Mentions légales</a><a href="conditions.html">Conditions d'utilisation</a><a href="confidentialite.html">Confidentialité</a></nav></footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
   <script src="config.js"></script>
   <script src="memoire.js"></script>
   <script src="commun.js"></script>
+  <script src="appareils.js"></script>
+  <script src="apercu.js"></script>
   <script src="depot.js"></script>
   <script src="camera.js"></script>
 </body>

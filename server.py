@@ -98,11 +98,11 @@ app.add_middleware(
 
 
 # 2. Outils pour parler à Supabase
-def base(method, params=None, json=None):
-    """Lit ou modifie la table "files" avec la clé secrète."""
+def base(method, params=None, json=None, table="files"):
+    """Lit ou modifie une table ("files" par défaut) avec la clé secrète."""
     reponse = httpx.request(
         method,
-        f"{SUPABASE_URL}/rest/v1/files",
+        f"{SUPABASE_URL}/rest/v1/{table}",
         params=params,
         json=json,
         headers={"apikey": SUPABASE_SECRET_KEY, "Prefer": "return=representation"},
@@ -181,6 +181,8 @@ class NouveauFichier(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     size: int = Field(ge=1, le=MAX_FICHIER)
     mime: str = Field(default="application/octet-stream", max_length=150)
+    from_device: uuid.UUID | None = None  # l'appareil qui envoie
+    to_device: uuid.UUID | None = None  # l'appareil qui doit le recevoir
 
 
 @app.get("/health")
@@ -199,16 +201,58 @@ def preparer_envoi(fichier: NouveauFichier, user_id: str = Depends(utilisateur))
 
     mime = fichier.mime or "application/octet-stream"
     cle = f"{user_id}/{uuid.uuid4()}"
-    ligne = base("POST", json={
+    nouveau = {
         "owner": user_id, "name": fichier.name, "size": fichier.size,
         "mime": mime, "storage_key": cle,
-    })[0]
+    }
+    for champ in ("from_device", "to_device"):
+        appareil = getattr(fichier, champ)
+        if appareil:
+            if str(appareil) not in {a["id"] for a in mes_appareils(user_id)}:
+                raise HTTPException(404, "Appareil introuvable.")
+            nouveau[champ] = str(appareil)
+    ligne = base("POST", json=nouveau)[0]
     adresse = s3.generate_presigned_url(
         "put_object",
         Params={"Bucket": B2_BUCKET, "Key": cle, "ContentType": mime, "ContentLength": fichier.size},
         ExpiresIn=6 * 3600,
     )
     return {"id": ligne["id"], "upload_url": adresse, "content_type": mime}
+
+
+# Appareils : chaque navigateur ou téléphone connecté à ton compte
+class Appareil(BaseModel):
+    id: uuid.UUID | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=40)
+
+
+def mes_appareils(user_id: str):
+    return base("GET", params={"owner": f"eq.{user_id}"}, table="devices")
+
+
+@app.post("/devices")
+def enregistrer_appareil(appareil: Appareil, user_id: str = Depends(utilisateur)):
+    """Crée l'appareil s'il est inconnu, sinon le renomme (si un nom est donné) et note sa visite."""
+    mes = mes_appareils(user_id)
+    connu = next((a for a in mes if appareil.id and a["id"] == str(appareil.id)), None)
+    if connu:
+        changements = {"last_seen": maintenant()}
+        if appareil.name:
+            changements["name"] = appareil.name
+        ligne = base("PATCH", params={"id": f"eq.{connu['id']}"}, json=changements, table="devices")[0]
+    else:
+        if len(mes) >= 10:
+            raise HTTPException(409, "Tu as déjà 10 appareils. Supprime-en un d'abord.")
+        ligne = base("POST", json={"owner": user_id, "name": appareil.name or "Appareil"}, table="devices")[0]
+    return {"id": ligne["id"], "name": ligne["name"]}
+
+
+@app.delete("/devices/{appareil_id}")
+def supprimer_appareil(appareil_id: uuid.UUID, user_id: str = Depends(utilisateur)):
+    if str(appareil_id) not in {a["id"] for a in mes_appareils(user_id)}:
+        raise HTTPException(404, "Appareil introuvable.")
+    base("DELETE", params={"id": f"eq.{appareil_id}"}, table="devices")
+    return {"ok": True}
 
 
 @app.post("/files/{fichier_id}/complete")
@@ -243,6 +287,54 @@ def adresse_de_telechargement(fichier):
         },
         ExpiresIn=3600,
     )
+
+
+# Aperçu : images, vidéos, sons et PDF s'affichent sans téléchargement
+MAX_VIGNETTE = 15 * 1024**2
+
+
+def apercu_possible(mime: str) -> bool:
+    mime = (mime or "").lower()
+    if mime == "image/svg+xml":
+        return False  # un SVG peut contenir du code
+    return mime.startswith(("image/", "video/", "audio/")) or mime == "application/pdf"
+
+
+def adresse_d_apercu(fichier):
+    return s3.generate_presigned_url(
+        "get_object",
+        Params={
+            "Bucket": B2_BUCKET,
+            "Key": fichier["storage_key"],
+            "ResponseContentType": fichier["mime"],
+            "ResponseContentDisposition": "inline",
+        },
+        ExpiresIn=3600,
+    )
+
+
+@app.get("/files/{fichier_id}/preview")
+def apercu(fichier_id: uuid.UUID, user_id: str = Depends(utilisateur)):
+    fichier = mon_fichier(fichier_id, user_id)
+    if not fichier["uploaded"]:
+        raise HTTPException(409, "L'envoi de ce fichier n'est pas terminé.")
+    if not apercu_possible(fichier["mime"]):
+        raise HTTPException(415, "Ce type de fichier n'a pas d'aperçu.")
+    return {"url": adresse_d_apercu(fichier), "mime": fichier["mime"]}
+
+
+@app.get("/previews")
+def vignettes(user_id: str = Depends(utilisateur)):
+    """Adresses des petites images et vidéos de la liste, en un seul appel."""
+    lignes = base("GET", params={
+        "owner": f"eq.{user_id}", "uploaded": "eq.true", "expires_at": f"gt.{maintenant()}",
+        "select": "id,mime,size,storage_key",
+    })
+    return {
+        f["id"]: adresse_d_apercu(f) for f in lignes
+        if (f["mime"].startswith("image/") and apercu_possible(f["mime"]) and f["size"] <= MAX_VIGNETTE)
+        or f["mime"].startswith("video/")
+    }
 
 
 # 4. Partage par lien
