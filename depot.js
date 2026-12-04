@@ -96,6 +96,108 @@ function transferer(url, fichier, type) {
   });
 }
 
+// 4 bis. Envoi en arrière-plan (Chrome sur Android) : il continue si tu quittes la page.
+// Ailleurs, l'envoi reste lié à la page ouverte.
+let verrou = null;
+async function garderEcran() {
+  try { verrou = await navigator.wakeLock?.request("screen"); } catch { verrou = null; }
+}
+function relacherEcran() {
+  verrou?.release().catch(() => {});
+  verrou = null;
+}
+
+async function enregistrement() {
+  if (!("BackgroundFetchManager" in self) || !("serviceWorker" in navigator)) return null;
+  try {
+    const pret = await Promise.race([navigator.serviceWorker.ready, new Promise((_, non) => setTimeout(non, 3000))]);
+    return pret.backgroundFetch ? pret : null;
+  } catch {
+    return null;
+  }
+}
+
+async function oublierEnvoi(id) {
+  try {
+    const envois = (await memoire.lire("envois")) || {};
+    delete envois[id];
+    await memoire.ecrire("envois", envois);
+  } catch { /* sans importance */ }
+}
+
+// Suit un envoi en arrière-plan tant que la page est ouverte
+function suivre(envoi, nom, total) {
+  return new Promise((resolve, reject) => {
+    const maj = () => {
+      const pourcent = Math.min(100, Math.round((envoi.uploaded / (envoi.uploadTotal || total)) * 100)) || 0;
+      el("progression").hidden = false;
+      el("progression").value = pourcent;
+      if (envoi.result === "success") resolve();
+      else if (envoi.result === "failure") reject(Object.assign(new Error(`L'envoi de « ${nom} » a échoué. Réessaie.`), { rienEnvoye: !envoi.uploaded }));
+      else afficher(`Envoi : ${pourcent} %. Tu peux quitter la page, l'envoi continue.`);
+    };
+    envoi.addEventListener("progress", maj);
+    maj();
+  });
+}
+
+// Renvoie false si l'envoi en arrière-plan n'est pas possible : on utilise alors l'envoi classique
+async function envoyerEnFond(envoi, fichier) {
+  const reg = await enregistrement();
+  if (!reg) return false;
+  const { data } = await client.auth.getSession();
+  await memoire.ecrire("session", { api: API_URL, token: data.session.access_token });
+  const envois = (await memoire.lire("envois")) || {};
+  envois[envoi.id] = { nom: fichier.name, debut: Date.now() };
+  await memoire.ecrire("envois", envois);
+  let suivi;
+  try {
+    suivi = await reg.backgroundFetch.fetch(
+      envoi.id,
+      new Request(envoi.upload_url, { method: "PUT", headers: { "Content-Type": envoi.content_type }, body: fichier }),
+      { title: `Envoi de ${fichier.name}`, icons: [{ src: "icon-192.png", sizes: "192x192", type: "image/png" }] },
+    );
+  } catch {
+    await oublierEnvoi(envoi.id);
+    return false;
+  }
+  try {
+    await suivre(suivi, fichier.name, fichier.size);
+  } catch (erreur) {
+    // Rien n'est parti : on retente avec l'envoi classique plutôt que d'échouer
+    if (erreur.rienEnvoye) return false;
+    throw erreur;
+  }
+  return true;
+}
+
+
+// À l'ouverture : on termine les envois lancés en arrière-plan
+async function reprendreEnvois() {
+  let envois;
+  try { envois = (await memoire.lire("envois")) || {}; } catch { return; }
+  const reg = await enregistrement();
+  for (const [id, infos] of Object.entries(envois)) {
+    const suivi = await reg?.backgroundFetch.get(id).catch(() => undefined);
+    if (suivi && suivi.result === "") {
+      afficher(`Envoi de « ${infos.nom} » en cours en arrière-plan…`);
+      suivre(suivi, infos.nom, 1).then(() => reprendreEnvois(), () => reprendreEnvois());
+      continue;
+    }
+    try {
+      if (suivi?.result === "failure") throw new Error("échec");
+      await serveur(`/files/${id}/complete`, "POST");
+      afficher(`« ${infos.nom} » est envoyé.`);
+    } catch {
+      await serveur(`/files/${id}`, "DELETE").catch(() => {});
+      afficher(`L'envoi de « ${infos.nom} » n'a pas abouti. Réessaie.`);
+    }
+    await oublierEnvoi(id);
+    await lister();
+  }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !el("fichier").disabled) reprendreEnvois(); });
+
 async function envoyer(fichier) {
   if (!fichier.size) throw new Error("Ce fichier est vide.");
   if (fichier.size > 2 * GO) throw new Error("Ce fichier dépasse 2 Go.");
@@ -110,11 +212,18 @@ async function envoyer(fichier) {
   try {
     el("progression").value = 0;
     el("progression").hidden = false;
-    await transferer(envoi.upload_url, fichier, envoi.content_type);
+    await garderEcran();
+    if (!(await envoyerEnFond(envoi, fichier))) {
+      await transferer(envoi.upload_url, fichier, envoi.content_type);
+    }
     await serveur(`/files/${envoi.id}/complete`, "POST");
+    await oublierEnvoi(envoi.id);
   } catch (erreur) {
+    await oublierEnvoi(envoi.id);
     await serveur(`/files/${envoi.id}`, "DELETE").catch(() => {});
     throw erreur;
+  } finally {
+    relacherEcran();
   }
   afficher("Fichier envoyé.");
   await lister();
@@ -155,6 +264,7 @@ async function ouvrirDepot() {
   el("contenu").hidden = false;
   fetch(`${API_URL}/health`).catch(() => {}); // réveille le serveur à l'avance
   await lister();
+  await reprendreEnvois();
   if (sessionStorage.getItem(CHOIX)) {
     sessionStorage.removeItem(CHOIX);
     afficher("La page s'est rechargée pendant le choix du fichier, il n'a pas été reçu. Prends d'abord la photo avec l'appareil photo, puis choisis-la dans la galerie.");
