@@ -147,7 +147,7 @@ function transferer(url, fichier, type) {
       if (!event.lengthComputable) return;
       const pourcent = Math.round((event.loaded / event.total) * 100);
       el("progression").value = pourcent;
-      afficher(`Envoi : ${pourcent} %. Garde cette page ouverte.`, { attente: true });
+      afficherEtat(`Envoi : ${pourcent} %. Garde cette page ouverte.`);
     };
     requete.onload = () => (requete.status < 300 ? resolve() : echec());
     requete.onerror = requete.onabort = echec;
@@ -193,7 +193,7 @@ function suivre(envoi, nom, total) {
       el("progression").value = pourcent;
       if (envoi.result === "success") resolve();
       else if (envoi.result === "failure") reject(Object.assign(new Error(`L'envoi de « ${nom} » a échoué. Réessaie.`), { rienEnvoye: !envoi.uploaded }));
-      else afficher(`Envoi : ${pourcent} %. Tu peux quitter la page, l'envoi continue.`, { attente: true });
+      else afficherEtat(`Envoi : ${pourcent} %. Tu peux quitter la page, l'envoi continue.`);
     };
     envoi.addEventListener("progress", maj);
     maj();
@@ -239,7 +239,7 @@ async function reprendreEnvois() {
   for (const [id, infos] of Object.entries(envois)) {
     const suivi = await reg?.backgroundFetch.get(id).catch(() => undefined);
     if (suivi && suivi.result === "") {
-      afficher(`Envoi de « ${infos.nom} » en cours en arrière-plan…`, { attente: true });
+      afficherEtat(`Envoi de « ${infos.nom} » en cours en arrière-plan…`);
       suivre(suivi, infos.nom, 1).then(() => reprendreEnvois(), () => reprendreEnvois());
       continue;
     }
@@ -266,7 +266,7 @@ async function envoyer(fichier) {
       throw new Error("La vidéo doit durer entre 15 secondes et 30 minutes.");
     }
   }
-  afficher("Préparation de l'envoi…", { attente: true });
+  afficherEtat("Préparation de l'envoi…");
   const corps = { name: fichier.name.slice(-255), size: fichier.size, mime: fichier.type };
   if (appareils.actif) {
     corps.from_device = appareils.moi;
@@ -308,7 +308,7 @@ async function lancer(fichiers) {
   const champ = el("fichier");
   champ.disabled = el("envoyer").disabled = true;
   for (const fichier of fichiers) {
-    afficher(`Fichier choisi : ${fichier.name} (${taille(fichier.size)}). Vérification…`, { attente: true });
+    afficherEtat(`Fichier choisi : ${fichier.name} (${taille(fichier.size)}). Vérification…`);
     try { await envoyer(fichier); } catch (erreur) { afficher(fichiers.length > 1 ? `${fichier.name} : ${erreur.message}` : erreur.message); }
   }
   el("progression").hidden = true;

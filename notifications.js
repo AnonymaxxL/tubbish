@@ -56,13 +56,18 @@ async function initialiserNotifications() {
   let refus = 0;
   try { refus = Number(localStorage.getItem(CLE_REFUS)) || 0; } catch { /* stockage indisponible */ }
   if (Date.now() - refus < DELAI_REFUS) return;
-  // Un court instant après l'ouverture, et seulement si rien d'autre n'est à l'écran
-  setTimeout(() => {
-    if (notification || !el("camera").hidden || el("destination-bloc").open) return;
+  // Un court instant après l'ouverture ; si l'écran est occupé, on réessaie un peu plus tard
+  let essais = 0;
+  const proposer = () => {
+    if (notification || !el("camera").hidden || el("destination-bloc").open) {
+      if (++essais < 6) setTimeout(proposer, 5000);
+      return;
+    }
     afficher("Veux-tu être prévenu quand un fichier arrive sur cet appareil ?", {
       duree: 20000,
       actions: [{ texte: "Activer", fait: activerNotifications }, { texte: "Plus tard", fait: plusTard }],
       quandFerme: plusTard,
     });
-  }, 4000);
+  };
+  setTimeout(proposer, 4000);
 }

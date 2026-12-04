@@ -5,6 +5,13 @@ const el = (id) => document.getElementById(id);
 // Message fixe dans la page (page d'un lien partagé)
 const afficherSurPage = (texte) => { el("message").textContent = texte; };
 
+// Progression d'un envoi : une ligne dans la page, pas une notification
+function afficherEtat(texte) {
+  const ligne = el("message");
+  if (ligne) ligne.textContent = texte;
+  else afficher(texte, { attente: true });
+}
+
 // Notifications : un petit message en bas de l'écran, qui disparaît seul.
 // { attente: true } le garde affiché jusqu'au message suivant (envoi en cours...).
 let notification = null;
@@ -38,12 +45,13 @@ function fermerNotification() {
 
 // options : attente (reste affichée), actions [{ texte, fait }] (boutons), quandFerme (si ignorée), duree (ms)
 function afficher(texte, { attente = false, actions = [], quandFerme = null, duree = 0 } = {}) {
+  if (el("message")) el("message").textContent = ""; // le message final remplace la progression
   if (!texte) return fermerNotification();
   const conteneur = conteneurNotifications();
   if (!notification) {
     notification = document.createElement("div");
     notification.className = "notification";
-    notification.addEventListener("click", fermerNotification);
+    notification.addEventListener("click", () => { if (!notification.querySelector(".notification-action")) fermerNotification(); });
     conteneur.replaceChildren(notification);
     // Remis en haut de la pile, au-dessus d'une fenêtre ouverte entre-temps
     try { conteneur.hidePopover?.(); conteneur.showPopover?.(); } catch { /* sans importance */ }
@@ -74,7 +82,10 @@ function afficher(texte, { attente = false, actions = [], quandFerme = null, dur
   courante.replaceChildren(message, ...(boutons.length ? [Object.assign(document.createElement("div"), { className: "notification-actions" })] : []), fermer);
   if (boutons.length) courante.querySelector(".notification-actions").append(...boutons);
   clearTimeout(minuteurNotification);
-  if (!attente) minuteurNotification = setTimeout(fermerNotification, duree || Math.min(9000, Math.max(4000, texte.length * 70)));
+  if (!attente) {
+    // Disparue toute seule : ce n'est pas un refus, on pourra la proposer de nouveau
+    minuteurNotification = setTimeout(() => { courante.quandFerme = null; fermerNotification(); }, duree || Math.min(9000, Math.max(4000, texte.length * 70)));
+  }
 }
 
 // Parler au serveur, avec la session si la personne est connectée
@@ -85,7 +96,7 @@ async function serveur(chemin, method = "GET", corps) {
 
   // Le serveur gratuit s'endort : on prévient si la réponse tarde
   let reveil = false;
-  const attente = setTimeout(() => { reveil = true; afficher("Le serveur se réveille, patiente environ une minute…", { attente: true }); }, 4000);
+  const attente = setTimeout(() => { reveil = true; afficherEtat("Le serveur se réveille, patiente environ une minute…"); }, 4000);
   let reponse;
   try {
     reponse = await fetch(API_URL + chemin, {
@@ -97,7 +108,7 @@ async function serveur(chemin, method = "GET", corps) {
     throw new Error("Le serveur ne répond pas. Réessaie dans un instant.");
   } finally {
     clearTimeout(attente);
-    if (reveil) afficher("");
+    if (reveil) afficherEtat("");
   }
   const resultat = await reponse.json().catch(() => ({}));
   if (!reponse.ok) {
