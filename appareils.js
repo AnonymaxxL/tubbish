@@ -40,7 +40,14 @@ async function nomParDefaut() {
 }
 
 // Inscrit cet appareil si besoin, puis lit la liste. Sans effet si le service d'appareils n'est pas prêt.
-async function chargerAppareils() {
+let chargementAppareils = null;
+// Un seul chargement à la fois : deux appels en même temps créeraient l'appareil en double
+function chargerAppareils() {
+  chargementAppareils ||= lireAppareils().finally(() => { chargementAppareils = null; });
+  return chargementAppareils;
+}
+
+async function lireAppareils() {
   try {
     const { data } = await client.auth.getSession();
     const cle = `tubbish-appareil-${data.session.user.id}`;
