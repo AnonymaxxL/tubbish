@@ -1,5 +1,7 @@
-// Notifications du téléphone : prévenir quand un fichier arrive, même si Tubbish est fermé
-const notifier = el("notifier");
+// Notifications du téléphone : prévenir quand un fichier arrive, même si Tubbish est fermé.
+// La demande d'autorisation arrive sous forme de notification, pas de bouton dans la page.
+const CLE_REFUS = "tubbish-notifications-plus-tard";
+const DELAI_REFUS = 7 * 86400000; // on ne redemande pas avant une semaine
 
 const notificationsPossibles = () =>
   "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -9,13 +11,14 @@ function versOctets(base64url) {
   return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 }
 
-async function abonnementActuel() {
+// Abonne cet appareil (si besoin) et le fait connaître au serveur. Suppose l'autorisation accordée.
+async function abonnerAppareil() {
   const reg = await navigator.serviceWorker.ready;
-  return { reg, abonnement: await reg.pushManager.getSubscription() };
-}
-
-// Enregistre l'abonnement de cet appareil auprès du serveur
-async function enregistrerAbonnement(abonnement) {
+  let abonnement = await reg.pushManager.getSubscription();
+  if (!abonnement) {
+    const { key } = await serveur("/push/key");
+    abonnement = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: versOctets(key) });
+  }
   const infos = abonnement.toJSON();
   await serveur("/push/subscribe", "POST", {
     device_id: appareils.moi,
@@ -25,57 +28,41 @@ async function enregistrerAbonnement(abonnement) {
   });
 }
 
-async function majBoutonNotifications() {
-  if (!notificationsPossibles() || !appareils.actif || Notification.permission === "denied") {
-    notifier.hidden = true;
-    return;
-  }
-  let actif = false;
-  try { actif = Notification.permission === "granted" && !!(await abonnementActuel()).abonnement; } catch { /* non disponible */ }
-  notifier.textContent = actif ? "Notifications activées sur cet appareil (désactiver)" : "Activer les notifications sur cet appareil";
-  notifier.dataset.actif = actif ? "1" : "";
-  notifier.hidden = false;
-}
-
+// Appelé quand la personne appuie sur « Activer » : le geste permet d'afficher la demande du navigateur
 async function activerNotifications() {
-  if ((await Notification.requestPermission()) !== "granted") {
-    afficher("Les notifications ne sont pas autorisées. Tu peux les autoriser dans les réglages du navigateur.");
+  try {
+    if ((await Notification.requestPermission()) !== "granted") {
+      if (Notification.permission === "denied") afficher("Notifications refusées. Tu peux les autoriser dans les réglages du site.");
+      return;
+    }
+    await abonnerAppareil();
+    afficher("Notifications activées. Tu seras prévenu quand un fichier arrive.");
+  } catch (erreur) {
+    afficher(erreur.message?.includes("pas encore prêtes") ? erreur.message : "Impossible d'activer les notifications sur cet appareil.");
+  }
+}
+
+function plusTard() {
+  try { localStorage.setItem(CLE_REFUS, String(Date.now())); } catch { /* sans importance */ }
+}
+
+async function initialiserNotifications() {
+  if (!notificationsPossibles() || !appareils.actif) return;
+  if (Notification.permission === "granted") {
+    try { await abonnerAppareil(); } catch { /* sans importance */ }
     return;
   }
-  const { reg, abonnement } = await abonnementActuel();
-  const { key } = await serveur("/push/key");
-  const nouveau = abonnement || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: versOctets(key) });
-  await enregistrerAbonnement(nouveau);
-  afficher("Notifications activées. Tu seras prévenu quand un fichier arrive.");
-}
-
-async function desactiverNotifications() {
-  const { abonnement } = await abonnementActuel();
-  if (!abonnement) return;
-  const endpoint = abonnement.endpoint;
-  await abonnement.unsubscribe();
-  await serveur("/push/unsubscribe", "POST", { endpoint }).catch(() => {});
-  afficher("Notifications désactivées sur cet appareil.");
-}
-
-notifier.addEventListener("click", async () => {
-  notifier.disabled = true;
-  try {
-    if (notifier.dataset.actif) await desactiverNotifications();
-    else await activerNotifications();
-  } catch (erreur) {
-    afficher(erreur.message?.includes("pas encore prêtes")
-      ? erreur.message
-      : "Impossible d'activer les notifications sur cet appareil.");
-  }
-  notifier.disabled = false;
-  await majBoutonNotifications();
-});
-
-// Au chargement : on affiche le bouton, et on remet l'abonnement à jour s'il est déjà actif
-async function initialiserNotifications() {
-  await majBoutonNotifications();
-  if (notifier.dataset.actif) {
-    try { await enregistrerAbonnement((await abonnementActuel()).abonnement); } catch { /* sans importance */ }
-  }
+  if (Notification.permission !== "default") return;
+  let refus = 0;
+  try { refus = Number(localStorage.getItem(CLE_REFUS)) || 0; } catch { /* stockage indisponible */ }
+  if (Date.now() - refus < DELAI_REFUS) return;
+  // Un court instant après l'ouverture, et seulement si rien d'autre n'est à l'écran
+  setTimeout(() => {
+    if (notification || !el("camera").hidden || el("destination-bloc").open) return;
+    afficher("Veux-tu être prévenu quand un fichier arrive sur cet appareil ?", {
+      duree: 20000,
+      actions: [{ texte: "Activer", fait: activerNotifications }, { texte: "Plus tard", fait: plusTard }],
+      quandFerme: plusTard,
+    });
+  }, 4000);
 }

@@ -28,6 +28,7 @@ function fermerNotification() {
   const ancienne = notification;
   notification = null;
   if (!ancienne) return;
+  ancienne.quandFerme?.(); // fermée sans avoir touché à un bouton
   ancienne.classList.remove("visible");
   setTimeout(() => {
     ancienne.remove();
@@ -35,28 +36,45 @@ function fermerNotification() {
   }, 200);
 }
 
-function afficher(texte, { attente = false } = {}) {
+// options : attente (reste affichée), actions [{ texte, fait }] (boutons), quandFerme (si ignorée), duree (ms)
+function afficher(texte, { attente = false, actions = [], quandFerme = null, duree = 0 } = {}) {
   if (!texte) return fermerNotification();
   const conteneur = conteneurNotifications();
   if (!notification) {
     notification = document.createElement("div");
     notification.className = "notification";
-    const message = document.createElement("span");
-    const fermer = document.createElement("button");
-    fermer.type = "button";
-    fermer.textContent = "×";
-    fermer.setAttribute("aria-label", "Fermer");
-    fermer.addEventListener("click", fermerNotification);
     notification.addEventListener("click", fermerNotification);
-    notification.append(message, fermer);
     conteneur.replaceChildren(notification);
     // Remis en haut de la pile, au-dessus d'une fenêtre ouverte entre-temps
     try { conteneur.hidePopover?.(); conteneur.showPopover?.(); } catch { /* sans importance */ }
     requestAnimationFrame(() => notification?.classList.add("visible"));
   }
-  notification.firstChild.textContent = texte;
+  const courante = notification;
+  courante.quandFerme = quandFerme;
+  const message = document.createElement("span");
+  message.className = "notification-texte";
+  message.textContent = texte;
+  const fermer = document.createElement("button");
+  fermer.type = "button";
+  fermer.textContent = "×";
+  fermer.setAttribute("aria-label", "Fermer");
+  const boutons = actions.map(({ texte: libelle, fait }) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "notification-action";
+    b.textContent = libelle;
+    b.addEventListener("click", (event) => {
+      event.stopPropagation();
+      courante.quandFerme = null; // l'action vaut réponse
+      fermerNotification();
+      fait?.();
+    });
+    return b;
+  });
+  courante.replaceChildren(message, ...(boutons.length ? [Object.assign(document.createElement("div"), { className: "notification-actions" })] : []), fermer);
+  if (boutons.length) courante.querySelector(".notification-actions").append(...boutons);
   clearTimeout(minuteurNotification);
-  if (!attente) minuteurNotification = setTimeout(fermerNotification, Math.min(9000, Math.max(4000, texte.length * 70)));
+  if (!attente) minuteurNotification = setTimeout(fermerNotification, duree || Math.min(9000, Math.max(4000, texte.length * 70)));
 }
 
 // Parler au serveur, avec la session si la personne est connectée

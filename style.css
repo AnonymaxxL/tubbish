@@ -101,9 +101,12 @@ footer a:hover { color: var(--accent); }
 /* Notifications */
 #notifications { position: fixed; inset: auto 0 16px 0; z-index: 50; width: min(440px, calc(100vw - 32px)); max-height: none; margin: 0 auto; padding: 0; border: 0; background: none; overflow: visible; pointer-events: none; }
 #notifications:not(:popover-open):not(:has(.notification)) { display: none; }
-.notification { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--ligne); border-left: 3px solid var(--accent); border-radius: 10px; background: var(--surface); color: var(--titre); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); overflow-wrap: anywhere; pointer-events: auto; cursor: pointer; opacity: 0; transform: translateY(12px); transition: opacity 0.2s, transform 0.2s; }
+.notification { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--ligne); border-left: 3px solid var(--accent); border-radius: 10px; background: var(--surface); color: var(--titre); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); overflow-wrap: anywhere; pointer-events: auto; cursor: pointer; opacity: 0; transform: translateY(12px); transition: opacity 0.2s, transform 0.2s; }
 .notification.visible { opacity: 1; transform: none; }
-.notifier { margin-bottom: 8px; padding: 6px 0; color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+.notification-texte { flex: 1 1 200px; }
+.notification-actions { display: flex; gap: 8px; flex: 1 1 100%; order: 3; }
+.notification .notification-action { width: auto; height: auto; min-height: 40px; padding: 6px 16px; border: 1px solid var(--ligne); border-radius: 6px; background: var(--fond); color: var(--titre); font-size: 0.95rem; font-weight: 600; }
+.notification .notification-action:first-child { border-color: var(--accent); background: var(--accent); color: var(--fond); }
 .notification button { flex: none; width: 32px; height: 32px; border: 0; background: none; color: var(--texte); font: inherit; font-size: 1.4rem; line-height: 1; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .notification { transition: none; } }
 
