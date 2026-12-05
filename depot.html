@@ -22,7 +22,7 @@
       <button id="deconnexion" class="link-button" type="button">Se déconnecter</button>
     </nav>
     <div id="barre-recherche" class="barre-recherche">
-      <input id="recherche" type="search" placeholder="Rechercher un fichier" aria-label="Rechercher un fichier" autocomplete="off">
+      <input id="recherche" type="search" placeholder="Rechercher un fichier ou un texte" aria-label="Rechercher un fichier" autocomplete="off">
       <button id="fermer-recherche" class="link-button" type="button">Annuler</button>
     </div>
   </header>
@@ -34,6 +34,7 @@
       <p id="email" class="email"></p>
       <button class="button choisir" type="button" id="envoyer">Envoyer un fichier</button>
       <input id="fichier" type="file" multiple hidden>
+      <button class="button button-line" type="button" id="texte-ouvrir" hidden>Envoyer du texte ou un lien</button>
       <button class="button button-line" type="button" id="photo">Prendre une photo ou une vidéo</button>
       <p class="aide">2 Go maximum par fichier, 3 Go au total. Vidéos de 15 s à 30 min. Suppression après 7 jours.</p>
       <p id="message" class="message" role="status"></p>
@@ -70,6 +71,16 @@
     <div class="destination-actions">
       <button type="button" id="destination-ok" class="button">Continuer</button>
       <button type="button" id="destination-annuler" class="link-button">Annuler</button>
+    </div>
+  </dialog>
+
+  <dialog id="texte-dialogue" class="destination" aria-labelledby="texte-titre">
+    <h2 id="texte-titre">Envoyer du texte ou un lien</h2>
+    <textarea id="texte-zone" rows="6" maxlength="5000" placeholder="Écris ou colle ton texte, une adresse, un mot de passe…" aria-label="Texte à envoyer"></textarea>
+    <p id="texte-compteur" class="aide"></p>
+    <div class="destination-actions">
+      <button type="button" id="texte-ok" class="button" disabled>Envoyer</button>
+      <button type="button" id="texte-annuler" class="link-button">Annuler</button>
     </div>
   </dialog>
 
@@ -127,6 +138,7 @@
   <script src="dossiers.js"></script>
   <script src="qrcode.js"></script>
   <script src="liens.js"></script>
+  <script src="textes.js"></script>
   <script src="depot.js"></script>
   <script src="camera.js"></script>
 </body>

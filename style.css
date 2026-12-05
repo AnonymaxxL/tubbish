@@ -190,3 +190,6 @@ dialog.destination::backdrop { background: rgba(0, 0, 0, 0.7); }
 .lien-qr-zone .link-button { color: var(--accent); font-size: 0.9rem; padding: 4px 0; }
 .lien-qr { display: grid; justify-items: center; gap: 6px; margin-top: 8px; }
 .lien-qr canvas { width: 200px; height: 200px; border-radius: 8px; image-rendering: pixelated; }
+.texte-corps { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.texte-corps.ouvert { display: block; }
+#texte-zone { width: 100%; box-sizing: border-box; resize: vertical; min-height: 120px; font: inherit; }

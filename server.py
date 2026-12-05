@@ -371,7 +371,7 @@ def prevenir_de_l_arrivee(fichier):
     de = appareils.get(fichier.get("from_device"))
     message = jsonlib.dumps({
         "title": "Tubbish",
-        "body": f"« {fichier['name']} » vient d'arriver" + (f" de {de}." if de else "."),
+        "body": ("Un texte vient d'arriver" if fichier.get("texte") else f"« {fichier['name']} » vient d'arriver") + (f" de {de}." if de else "."),
         "url": "depot.html",
     })
     vapid = Vapid01.from_pem(cles["private"].encode())
@@ -394,6 +394,48 @@ def prevenir_de_l_arrivee(fichier):
                 logging.warning("Notification refusée (%s)", statut)
         except Exception:
             logging.exception("Notification impossible")
+
+
+# 5. Textes et liens entre ses appareils
+class NouveauTexte(BaseModel):
+    body: str = Field(min_length=1, max_length=5000)
+    from_device: uuid.UUID | None = None
+    to_device: uuid.UUID | None = None
+
+
+MAX_TEXTES = 200
+
+
+@app.post("/texts")
+def envoyer_texte(texte: NouveauTexte, taches: BackgroundTasks, user_id: str = Depends(utilisateur)):
+    corps = texte.body.strip()
+    if not corps:
+        raise HTTPException(422, "Le texte est vide.")
+    mes_ids = {a["id"] for a in mes_appareils(user_id)}
+    for appareil in (texte.from_device, texte.to_device):
+        if appareil and str(appareil) not in mes_ids:
+            raise HTTPException(404, "Appareil inconnu.")
+    # On fait le ménage : textes expirés, et jamais plus de MAX_TEXTES au total
+    base("DELETE", params={"owner": f"eq.{user_id}", "expires_at": f"lt.{maintenant()}"}, table="texts")
+    existants = base("GET", params={"owner": f"eq.{user_id}", "select": "id", "order": "created_at.desc"}, table="texts")
+    if len(existants) >= MAX_TEXTES:
+        raise HTTPException(409, "Tu as déjà 200 textes. Supprime-en quelques-uns d'abord.")
+    ligne = base("POST", json={
+        "owner": user_id, "body": corps,
+        "from_device": str(texte.from_device) if texte.from_device else None,
+        "to_device": str(texte.to_device) if texte.to_device else None,
+    }, table="texts")[0]
+    taches.add_task(prevenir_de_l_arrivee, {
+        "owner": user_id, "texte": True, "name": "texte",
+        "from_device": ligne.get("from_device"), "to_device": ligne.get("to_device"),
+    })
+    return {"id": ligne["id"]}
+
+
+@app.delete("/texts/{texte_id}")
+def supprimer_texte(texte_id: uuid.UUID, user_id: str = Depends(utilisateur)):
+    base("DELETE", params={"id": f"eq.{texte_id}", "owner": f"eq.{user_id}"}, table="texts")
+    return {"ok": True}
 
 
 class Abonnement(BaseModel):

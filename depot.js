@@ -5,7 +5,7 @@ function bouton(texte, action) {
   b.textContent = texte;
   b.addEventListener("click", async () => {
     b.disabled = true;
-    try { await action(); } catch (erreur) { afficher(erreur.message); }
+    try { await action(b); } catch (erreur) { afficher(erreur.message); }
     b.disabled = false;
   });
   return b;
@@ -21,15 +21,16 @@ function annoncerArrivees(fichiers) {
   dejaVus = ids;
   if (!nouveaux.length) return;
   const de = nomAppareil(nouveaux[0].from_device);
+  if (nouveaux.length === 1 && nouveaux[0].kind === "texte") return afficher(`Un texte vient d'arriver${de ? ` de ${de}` : ""}.`);
   afficher(nouveaux.length > 1
-    ? `${nouveaux.length} nouveaux fichiers sont arrivés${de ? ` de ${de}` : ""}.`
+    ? `${nouveaux.length} nouveaux éléments sont arrivés${de ? ` de ${de}` : ""}.`
     : `« ${nouveaux[0].name} » vient d'arriver${de ? ` de ${de}` : ""}.`);
 }
 
 async function lireFichiers() {
   const requete = (colonnes) => client.from("files").select(colonnes)
     .eq("uploaded", true).order("created_at", { ascending: false });
-  const base = "id, name, size, mime, expires_at, share_token";
+  const base = "id, name, size, mime, expires_at, share_token, created_at";
   // Les colonnes des appareils et des dossiers n'existent qu'une fois leur mise en place faite
   const liens = "share_expires_at, share_max_downloads, share_downloads, share_protected";
   for (const colonnes of [`${base}, from_device, to_device, folder_id, ${liens}`, `${base}, from_device, to_device, folder_id`, `${base}, from_device, to_device`, base]) {
@@ -40,16 +41,17 @@ async function lireFichiers() {
 }
 
 async function lister() {
-  const { data, error } = await lireFichiers();
+  const [{ data, error }] = await Promise.all([lireFichiers(), lireTextes()]);
   if (error) return afficher("Impossible de lire ton dépôt. Recharge la page.");
+  el("texte-ouvrir").hidden = !textes.actif;
 
   // Rien n'a changé : on ne redessine pas (évite de recharger les vignettes)
-  const signature = JSON.stringify([data, appareils.liste, appareils.moi, dossiers.liste]);
+  const signature = JSON.stringify([data, textes.liste, appareils.liste, appareils.moi, dossiers.liste]);
   if (signature === signatureListe) return;
   signatureListe = signature;
 
   // Un fichier envoyé vers un appareil n'apparaît que sur cet appareil
-  const visibles = data.filter((f) => !f.to_device || f.to_device === appareils.moi);
+  const visibles = [...data, ...textes.liste].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)).filter((f) => !f.to_device || f.to_device === appareils.moi);
   annoncerArrivees(visibles);
   visibles.sort((a, b) => (b.to_device === appareils.moi) - (a.to_device === appareils.moi));
   fichiersAffichables = visibles;
@@ -66,6 +68,7 @@ function dessiner() {
   el("vide").hidden = tous.length > 0;
   afficherOutils(tous.length, affiches.length);
   el("liste").replaceChildren(...affiches.map((fichier) => {
+    if (fichier.kind === "texte") return ligneTexte(fichier);
     const jours = Math.ceil((new Date(fichier.expires_at) - Date.now()) / 86400000);
     const ligne = document.createElement("li");
     const tete = document.createElement("div");

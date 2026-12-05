@@ -1,6 +1,6 @@
 // Dossiers, filtres et recherche
 const dossiers = { actif: false, liste: [] };
-const TYPES = [["tout", "Tout"], ["images", "Images"], ["videos", "Vidéos"], ["autres", "Autres"]];
+const TYPES = [["tout", "Tout"], ["images", "Images"], ["videos", "Vidéos"], ["autres", "Autres"], ["textes", "Textes"]];
 const vue = { filtre: "tout", recherche: "" }; // filtre : un type, ou l'identifiant d'un dossier
 
 const sansAccent = (texte) => texte.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -9,6 +9,7 @@ const sansAccent = (texte) => texte.normalize("NFD").replace(/[̀-ͯ]/g, "").toL
 const dossierOuvert = () => dossiers.liste.find((d) => d.id === vue.filtre) || null;
 
 function typeDe(fichier) {
+  if (fichier.kind === "texte") return "textes";
   const mime = fichier.mime || "";
   if (mime.startsWith("image/")) return "images";
   if (mime.startsWith("video/")) return "videos";
@@ -25,7 +26,7 @@ function correspond(fichier) {
     else if (fichier.folder_id !== vue.filtre) return false;
   }
   const mot = sansAccent(vue.recherche.trim());
-  return !mot || sansAccent(fichier.name).includes(mot);
+  return !mot || sansAccent(fichier.kind === "texte" ? fichier.body : fichier.name).includes(mot);
 }
 
 async function chargerDossiers() {
@@ -59,7 +60,7 @@ function dessinerFiltres() {
     return b;
   };
   el("filtres").replaceChildren(
-    ...TYPES.map(([id, nom]) => puce(nom, id)),
+    ...TYPES.filter(([id]) => id !== "textes" || textes.liste.length).map(([id, nom]) => puce(nom, id)),
     ...dossiers.liste.map((d) => puce(d.name, d.id)),
   );
 
@@ -82,7 +83,15 @@ function dessinerFiltres() {
 }
 
 // Affiche la recherche et les filtres dès qu'il y a de quoi filtrer
+let avecTextes = false;
+
 function afficherOutils(total, affiches) {
+  // La puce « Textes » n'existe que s'il y a des textes
+  if (avecTextes !== textes.liste.length > 0) {
+    avecTextes = textes.liste.length > 0;
+    if (!avecTextes && vue.filtre === "textes") vue.filtre = "tout";
+    dessinerFiltres();
+  }
   el("outils").hidden = total === 0 && dossiers.liste.length === 0;
   // La recherche vit dans l'en-tête, en haut à droite
   if (total > 0) el("entete").dataset.recherche = "oui";
@@ -91,7 +100,7 @@ function afficherOutils(total, affiches) {
   message.hidden = total === 0 || affiches > 0;
   if (!message.hidden) {
     message.textContent = vue.recherche.trim()
-      ? "Aucun fichier ne correspond à ta recherche."
+      ? "Rien ne correspond à ta recherche."
       : dossierOuvert()
         ? "Ce dossier est vide. Utilise « Déplacer » sur un fichier pour le ranger ici."
         : "Aucun fichier de ce type.";
