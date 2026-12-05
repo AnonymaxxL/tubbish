@@ -17,7 +17,11 @@ function typeDe(fichier) {
 
 function correspond(fichier) {
   if (vue.filtre !== "tout") {
-    if (TYPES.some(([id]) => id === vue.filtre)) { if (typeDe(fichier) !== vue.filtre) return false; }
+    if (TYPES.some(([id]) => id === vue.filtre)) {
+      if (typeDe(fichier) !== vue.filtre) return false;
+      // Un fichier rangé dans un dossier n'apparaît plus dans les types, sauf pendant une recherche.
+      if (fichier.folder_id && !vue.recherche.trim()) return false;
+    }
     else if (fichier.folder_id !== vue.filtre) return false;
   }
   const mot = sansAccent(vue.recherche.trim());
