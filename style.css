@@ -186,3 +186,7 @@ dialog.destination::backdrop { background: rgba(0, 0, 0, 0.7); }
 .lien-adresse .button { width: auto; padding-inline: 16px; }
 .lien-reglages { display: grid; gap: 12px; }
 .lien-reglages .link-button { justify-self: start; color: var(--accent); font-size: 0.85rem; padding: 4px 0; }
+.lien-qr-zone { margin-bottom: 14px; }
+.lien-qr-zone .link-button { color: var(--accent); font-size: 0.9rem; padding: 4px 0; }
+.lien-qr { display: grid; justify-items: center; gap: 6px; margin-top: 8px; }
+.lien-qr canvas { width: 200px; height: 200px; border-radius: 8px; image-rendering: pixelated; }

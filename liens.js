@@ -31,7 +31,10 @@ function ouvrirPartage(fichier) {
   el("lien-titre").textContent = `Partager « ${fichier.name} »`;
   el("lien-reglages").hidden = !reglages;
   el("lien-adresse-bloc").hidden = !partage;
+  el("lien-qr-zone").hidden = !partage;
   el("lien-adresse").value = partage ? adresseDuLien(fichier.share_token) : "";
+  el("lien-qr-bloc").hidden = true;
+  el("lien-qr-bouton").textContent = "Code QR";
 
   remplir(el("lien-duree"), DUREES, fin ? "garder" : "",
     fin ? ["garder", `Expire le ${new Date(fin).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`] : null);
@@ -91,3 +94,36 @@ function ouvrirPartage(fichier) {
   };
   fenetre.showModal();
 }
+
+// Code QR du lien : dessiné sur la page, rien n'est envoyé à un service extérieur
+function dessinerQr(adresse) {
+  const qr = qrcode(0, "M");
+  qr.addData(adresse);
+  qr.make();
+  const n = qr.getModuleCount(), cote = 8, marge = 4;
+  const toile = el("lien-qr");
+  toile.width = toile.height = (n + marge * 2) * cote;
+  const c = toile.getContext("2d");
+  c.fillStyle = "#fff";
+  c.fillRect(0, 0, toile.width, toile.height);
+  c.fillStyle = "#000";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) c.fillRect((x + marge) * cote, (y + marge) * cote, cote, cote);
+}
+
+function basculerQr() {
+  const bloc = el("lien-qr-bloc");
+  bloc.hidden = !bloc.hidden;
+  el("lien-qr-bouton").textContent = bloc.hidden ? "Code QR" : "Masquer le code QR";
+  if (!bloc.hidden) dessinerQr(el("lien-adresse").value);
+}
+
+el("lien-qr-bouton").addEventListener("click", basculerQr);
+el("lien-qr-enregistrer").addEventListener("click", () => {
+  el("lien-qr").toBlob((blob) => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "tubbish-code-qr.png";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+});

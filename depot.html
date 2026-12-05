@@ -79,6 +79,13 @@
       <input id="lien-adresse" type="text" readonly aria-label="Adresse du lien">
       <button type="button" id="lien-copier" class="button button-line">Copier</button>
     </div>
+    <div id="lien-qr-zone" class="lien-qr-zone" hidden>
+      <button type="button" id="lien-qr-bouton" class="link-button">Code QR</button>
+      <div id="lien-qr-bloc" class="lien-qr" hidden>
+        <canvas id="lien-qr" aria-label="Code QR du lien"></canvas>
+        <button type="button" id="lien-qr-enregistrer" class="link-button">Enregistrer l'image</button>
+      </div>
+    </div>
     <div id="lien-reglages" class="lien-reglages">
       <label>Le lien expire<select id="lien-duree"></select></label>
       <label>Limite<select id="lien-limite"></select></label>
@@ -118,6 +125,7 @@
   <script src="notifications.js"></script>
   <script src="apercu.js"></script>
   <script src="dossiers.js"></script>
+  <script src="qrcode.js"></script>
   <script src="liens.js"></script>
   <script src="depot.js"></script>
   <script src="camera.js"></script>
