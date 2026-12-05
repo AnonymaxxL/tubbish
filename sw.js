@@ -2,7 +2,7 @@
 // La copie en cache ne sert que si la connexion est coupée.
 importScripts("memoire.js");
 
-const CACHE = "tubbish-v16";
+const CACHE = "tubbish-v17";
 const FILES = ["./", "index.html", "style.css", "app.js", "config.js", "commun.js", "connexion.html", "connexion.js", "confirme.html", "confirme.js", "depot.html", "depot.js", "camera.js", "appareils.js", "apercu.js", "notifications.js", "dossiers.js", "memoire.js", "partage.html", "partage.js", "manifest.webmanifest", "icon-192.png", "favicon.png"];
 
 self.addEventListener("install", (event) => {
@@ -50,37 +50,6 @@ self.addEventListener("fetch", (event) => {
       })
       .catch(async () => (await caches.match(request, { ignoreSearch: true })) || Response.error())
   );
-});
-
-// Envois en arrière-plan : le navigateur continue l'envoi même si la page est fermée,
-// puis on prévient le serveur que le fichier est arrivé.
-async function valider(id) {
-  const session = await memoire.lire("session");
-  if (!session) return false;
-  try {
-    const reponse = await fetch(`${session.api}/files/${id}/complete`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${session.token}` },
-    });
-    return reponse.ok;
-  } catch {
-    return false;
-  }
-}
-
-self.addEventListener("backgroundfetchsuccess", (event) => {
-  event.waitUntil((async () => {
-    const valide = await valider(event.registration.id);
-    await event.updateUI({ title: valide ? "Envoi terminé" : "Envoi terminé : ouvre Tubbish pour finir" }).catch(() => {});
-  })());
-});
-
-self.addEventListener("backgroundfetchfail", (event) => {
-  event.waitUntil(event.updateUI({ title: "L'envoi a échoué" }).catch(() => {}));
-});
-
-self.addEventListener("backgroundfetchclick", (event) => {
-  event.waitUntil(clients.openWindow("depot.html"));
 });
 
 // Notifications : un fichier arrive d'un autre appareil. Si Tubbish est déjà ouvert à l'écran,

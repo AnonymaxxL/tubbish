@@ -54,36 +54,35 @@ function dessinerFiltres() {
     b.addEventListener("click", () => choisirFiltre(filtre));
     return b;
   };
-  const nouveau = document.createElement("button");
-  nouveau.type = "button";
-  nouveau.className = "nouveau";
-  nouveau.textContent = "+ Dossier";
-  nouveau.addEventListener("click", async () => { const d = await creerDossier(); if (d) choisirFiltre(d.id); });
   el("filtres").replaceChildren(
     ...TYPES.map(([id, nom]) => puce(nom, id)),
     ...dossiers.liste.map((d) => puce(d.name, d.id)),
-    ...(dossiers.actif ? [nouveau] : []),
   );
 
-  // Renommer ou supprimer le dossier ouvert
+  // Une ligne sous les filtres : à gauche le dossier ouvert (renommer, supprimer), à droite « Créer un dossier »
+  const lien = (texte, action) => Object.assign(bouton(texte, action), { className: "link-button" });
   const ouvert = dossierOuvert();
   const actions = el("dossier-actions");
-  actions.hidden = !ouvert;
+  actions.hidden = !dossiers.actif;
+  const contexte = document.createElement("div");
+  contexte.className = "contexte";
   if (ouvert) {
     const nom = document.createElement("strong");
     nom.textContent = `Dossier « ${ouvert.name} »`;
-    actions.replaceChildren(
-      nom,
-      bouton("Renommer", () => renommerDossier(ouvert)),
-      bouton("Supprimer", () => supprimerDossier(ouvert)),
-    );
-    for (const b of actions.querySelectorAll("button")) b.className = "link-button";
+    contexte.append(nom, lien("Renommer", () => renommerDossier(ouvert)), lien("Supprimer", () => supprimerDossier(ouvert)));
   }
+  actions.replaceChildren(contexte, lien("Créer un dossier", async () => {
+    const dossier = await creerDossier();
+    if (dossier) choisirFiltre(dossier.id);
+  }));
 }
 
 // Affiche la recherche et les filtres dès qu'il y a de quoi filtrer
 function afficherOutils(total, affiches) {
   el("outils").hidden = total === 0 && dossiers.liste.length === 0;
+  // La recherche vit dans l'en-tête, en haut à droite
+  if (total > 0) el("entete").dataset.recherche = "oui";
+  else { delete el("entete").dataset.recherche; fermerRecherche(); }
   const message = el("aucun");
   message.hidden = total === 0 || affiches > 0;
   if (!message.hidden) {
@@ -178,6 +177,22 @@ function deplacerFichier(fichier) {
   fenetre.showModal();
 }
 
+function ouvrirRecherche() {
+  el("entete").classList.add("recherche-ouverte");
+  el("recherche").focus();
+}
+
+function fermerRecherche() {
+  el("entete").classList.remove("recherche-ouverte");
+  if (!vue.recherche) return;
+  vue.recherche = "";
+  el("recherche").value = "";
+  dessiner();
+}
+
+el("ouvrir-recherche").addEventListener("click", ouvrirRecherche);
+el("fermer-recherche").addEventListener("click", fermerRecherche);
+el("recherche").addEventListener("keydown", (event) => { if (event.key === "Escape") fermerRecherche(); });
 el("recherche").addEventListener("input", (event) => {
   vue.recherche = event.target.value;
   dessiner();

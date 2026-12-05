@@ -152,27 +152,92 @@ function duree(fichier) {
   });
 }
 
-// 4. Envoi direct du navigateur vers Backblaze, avec la progression
-function transferer(url, fichier, type) {
+// 4. Envoi direct du navigateur vers Backblaze, avec la progression.
+// Les gros fichiers partent par morceaux de 16 Mo : si la connexion coupe (téléphone verrouillé,
+// changement d'appli, mauvais réseau), on ne renvoie que le morceau en cours et l'envoi reprend
+// tout seul au retour. Tu ne repars jamais de zéro.
+const PETIT = 32 * 1024 * 1024; // en dessous, le fichier part d'un seul bloc
+
+function envoyerMorceau(url, morceau, type, progression) {
   return new Promise((resolve, reject) => {
     const requete = new XMLHttpRequest();
-    const echec = () => reject(new Error("L'envoi a échoué. Vérifie ta connexion et réessaie."));
     requete.open("PUT", url);
-    requete.setRequestHeader("Content-Type", type);
-    requete.upload.onprogress = (event) => {
-      if (!event.lengthComputable) return;
-      const pourcent = Math.round((event.loaded / event.total) * 100);
-      el("progression").value = pourcent;
-      afficherEtat(`Envoi : ${pourcent} %. Garde cette page ouverte.`);
-    };
-    requete.onload = () => (requete.status < 300 ? resolve() : echec());
-    requete.onerror = requete.onabort = echec;
-    requete.send(fichier);
+    if (type) requete.setRequestHeader("Content-Type", type);
+    requete.upload.onprogress = (event) => { if (event.lengthComputable) progression(event.loaded); };
+    requete.onload = () => (requete.status < 300 ? resolve() : reject(Object.assign(new Error("refusé"), { statut: requete.status })));
+    requete.onerror = requete.onabort = requete.ontimeout = () => reject(new Error("réseau"));
+    requete.send(morceau);
   });
 }
 
-// 4 bis. Envoi en arrière-plan (Chrome sur Android) : il continue si tu quittes la page.
-// Ailleurs, l'envoi reste lié à la page ouverte.
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Attend que la connexion soit revenue et que l'écran soit de nouveau affiché
+function attendreRetour() {
+  const pret = () => navigator.onLine && !document.hidden;
+  if (pret()) return Promise.resolve();
+  afficherEtat("Envoi en pause. Il reprend dès que tu reviens sur Tubbish avec une connexion.");
+  return new Promise((resolve) => {
+    const verifier = () => {
+      if (!pret()) return;
+      window.removeEventListener("online", verifier);
+      document.removeEventListener("visibilitychange", verifier);
+      resolve();
+    };
+    window.addEventListener("online", verifier);
+    document.addEventListener("visibilitychange", verifier);
+  });
+}
+
+// Refait l'action si elle échoue. Une coupure hors de l'écran ou hors connexion n'use aucun essai.
+async function avecReprises(action, essais = 5) {
+  let echecs = 0;
+  for (let tentative = 1; ; tentative++) {
+    try {
+      return await action(tentative);
+    } catch (erreur) {
+      const interrompu = document.hidden || !navigator.onLine;
+      if (!interrompu && ++echecs >= essais) throw new Error("L'envoi a échoué. Vérifie ta connexion et réessaie.");
+      await attendreRetour();
+      if (!interrompu) await pause(Math.min(1000 * 2 ** echecs, 15000));
+    }
+  }
+}
+
+function montrerProgression(envoyes, total) {
+  const pourcent = Math.min(100, Math.round((envoyes / total) * 100));
+  el("progression").value = pourcent;
+  afficherEtat(`Envoi : ${pourcent} %. Garde cette page ouverte.`);
+}
+
+// Un fichier d'un seul bloc
+function transferer(url, fichier, type) {
+  return avecReprises(() => envoyerMorceau(url, fichier, type, (n) => montrerProgression(n, fichier.size)));
+}
+
+// Un gros fichier, morceau par morceau. Renvoie l'identifiant à donner au serveur pour tout assembler.
+async function transfererParMorceaux(envoi, fichier) {
+  const info = await avecReprises(() => serveur(`/files/${envoi.id}/multipart`, "POST"));
+  let adresses = {};
+  let termines = 0;
+  for (let n = 1; n <= info.parts; n++) {
+    const debut = (n - 1) * info.part_size;
+    const morceau = fichier.slice(debut, Math.min(debut + info.part_size, fichier.size));
+    await avecReprises(async (tentative) => {
+      // Les adresses viennent par huit ; on en redemande après un échec (elles ont pu expirer)
+      if (!adresses[n] || tentative > 1) {
+        const numeros = Array.from({ length: Math.min(8, info.parts - n + 1) }, (_, i) => n + i);
+        Object.assign(adresses, (await serveur(`/files/${envoi.id}/parts`, "POST", { upload_id: info.upload_id, numeros })).urls);
+      }
+      await envoyerMorceau(adresses[n], morceau, null, (octets) => montrerProgression(termines + octets, fichier.size));
+    });
+    termines += morceau.size;
+    montrerProgression(termines, fichier.size);
+  }
+  return info.upload_id;
+}
+
+// Garde l'écran allumé pendant un envoi (là où le navigateur le permet)
 let verrou = null;
 async function garderEcran() {
   try { verrou = await navigator.wakeLock?.request("screen"); } catch { verrou = null; }
@@ -186,98 +251,26 @@ function relacherEcran() {
 // quand on change d'onglet, et il affiche sa progression dans la page.
 const surMobile = () => !!navigator.userAgentData?.mobile || /Android|iPhone|iPad/.test(navigator.userAgent);
 
-async function enregistrement() {
-  if (!surMobile() || !("BackgroundFetchManager" in self) || !("serviceWorker" in navigator)) return null;
-  try {
-    const pret = await Promise.race([navigator.serviceWorker.ready, new Promise((_, non) => setTimeout(non, 3000))]);
-    return pret.backgroundFetch ? pret : null;
-  } catch {
-    return null;
-  }
-}
-
-async function oublierEnvoi(id) {
-  try {
-    const envois = (await memoire.lire("envois")) || {};
-    delete envois[id];
-    await memoire.ecrire("envois", envois);
-  } catch { /* sans importance */ }
-}
-
-// Suit un envoi en arrière-plan tant que la page est ouverte
-function suivre(envoi, nom, total) {
-  return new Promise((resolve, reject) => {
-    const maj = () => {
-      const pourcent = Math.min(100, Math.round((envoi.uploaded / (envoi.uploadTotal || total)) * 100)) || 0;
-      el("progression").hidden = false;
-      el("progression").value = pourcent;
-      if (envoi.result === "success") resolve();
-      else if (envoi.result === "failure") reject(Object.assign(new Error(`L'envoi de « ${nom} » a échoué. Réessaie.`), { rienEnvoye: !envoi.uploaded }));
-      else afficherEtat(`Envoi : ${pourcent} %. Tu peux quitter la page, l'envoi continue.`);
-    };
-    envoi.addEventListener("progress", maj);
-    maj();
-  });
-}
-
-// Renvoie false si l'envoi en arrière-plan n'est pas possible : on utilise alors l'envoi classique
-async function envoyerEnFond(envoi, fichier) {
-  const reg = await enregistrement();
-  if (!reg) return false;
-  const { data } = await client.auth.getSession();
-  await memoire.ecrire("session", { api: API_URL, token: data.session.access_token });
-  const envois = (await memoire.lire("envois")) || {};
-  envois[envoi.id] = { nom: fichier.name, debut: Date.now() };
-  await memoire.ecrire("envois", envois);
-  let suivi;
-  try {
-    suivi = await reg.backgroundFetch.fetch(
-      envoi.id,
-      new Request(envoi.upload_url, { method: "PUT", headers: { "Content-Type": envoi.content_type }, body: fichier }),
-      { title: `Envoi de ${fichier.name}`, icons: [{ src: "icon-192.png", sizes: "192x192", type: "image/png" }] },
-    );
-  } catch {
-    await oublierEnvoi(envoi.id);
-    return false;
-  }
-  try {
-    await suivre(suivi, fichier.name, fichier.size);
-  } catch {
-    // L'envoi en arrière-plan a échoué : le fichier est encore là, on passe à l'envoi classique
-    // (et on oublie l'envoi raté, sinon il serait supprimé à la prochaine ouverture)
-    try { await suivi.abort(); } catch { /* déjà terminé */ }
-    await oublierEnvoi(envoi.id);
-    return false;
-  }
-  return true;
-}
-
-
-// À l'ouverture : on termine les envois lancés en arrière-plan
+// Anciens envois en arrière-plan d'une version précédente : on les termine ou on les nettoie une fois
 async function reprendreEnvois() {
   let envois;
   try { envois = (await memoire.lire("envois")) || {}; } catch { return; }
-  const reg = await enregistrement();
   for (const [id, infos] of Object.entries(envois)) {
-    const suivi = await reg?.backgroundFetch.get(id).catch(() => undefined);
-    if (suivi && suivi.result === "") {
-      afficherEtat(`Envoi de « ${infos.nom} » en cours en arrière-plan…`);
-      suivre(suivi, infos.nom, 1).then(() => reprendreEnvois(), () => reprendreEnvois());
-      continue;
-    }
     try {
-      if (suivi?.result === "failure") throw new Error("échec");
       await serveur(`/files/${id}/complete`, "POST");
       afficher(`« ${infos.nom} » est envoyé.`);
     } catch {
       await serveur(`/files/${id}`, "DELETE").catch(() => {});
-      afficher(`L'envoi de « ${infos.nom} » n'a pas abouti. Réessaie.`);
     }
-    await oublierEnvoi(id);
+    try {
+      const restants = (await memoire.lire("envois")) || {};
+      delete restants[id];
+      await memoire.ecrire("envois", restants);
+    } catch { /* sans importance */ }
     await lister();
   }
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && !el("fichier").disabled) { reprendreEnvois(); lister(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !el("fichier").disabled) lister(); });
 
 async function envoyer(fichier) {
   if (!fichier.size) throw new Error("Ce fichier est vide.");
@@ -301,13 +294,11 @@ async function envoyer(fichier) {
     el("progression").value = 0;
     el("progression").hidden = false;
     await garderEcran();
-    if (!(await envoyerEnFond(envoi, fichier))) {
-      await transferer(envoi.upload_url, fichier, envoi.content_type);
-    }
-    await serveur(`/files/${envoi.id}/complete`, "POST");
-    await oublierEnvoi(envoi.id);
+    let assemblage;
+    if (fichier.size > PETIT) assemblage = { upload_id: await transfererParMorceaux(envoi, fichier) };
+    else await transferer(envoi.upload_url, fichier, envoi.content_type);
+    await serveur(`/files/${envoi.id}/complete`, "POST", assemblage);
   } catch (erreur) {
-    await oublierEnvoi(envoi.id);
     await serveur(`/files/${envoi.id}`, "DELETE").catch(() => {});
     throw erreur;
   } finally {

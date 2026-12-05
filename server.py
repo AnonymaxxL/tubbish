@@ -155,6 +155,13 @@ def effacer(fichier):
     for version in versions.get("Versions", []) + versions.get("DeleteMarkers", []):
         if version["Key"] == cle:
             s3.delete_object(Bucket=B2_BUCKET, Key=cle, VersionId=version["VersionId"])
+    # Un envoi par morceaux resté inachevé occupe de la place chez Backblaze : on l'annule
+    try:
+        for envoi in s3.list_multipart_uploads(Bucket=B2_BUCKET, Prefix=cle).get("Uploads", []):
+            if envoi["Key"] == cle:
+                s3.abort_multipart_upload(Bucket=B2_BUCKET, Key=cle, UploadId=envoi["UploadId"])
+    except Exception:
+        logging.exception("Envoi par morceaux non annulé")
     base("DELETE", params={"id": f"eq.{fichier['id']}"})
 
 
@@ -421,9 +428,81 @@ def desabonner(demande: Desabonnement, user_id: str = Depends(utilisateur)):
     return {"ok": True}
 
 
-@app.post("/files/{fichier_id}/complete")
-def confirmer_envoi(fichier_id: uuid.UUID, taches: BackgroundTasks, user_id: str = Depends(utilisateur)):
+# Gros fichiers : envoyés par morceaux de 16 Mo. Si la connexion coupe, seul le morceau en cours
+# est renvoyé, pas tout le fichier.
+TAILLE_MORCEAU = 16 * 1024**2
+
+
+class Morceaux(BaseModel):
+    upload_id: str = Field(min_length=5, max_length=600)
+    numeros: list[int] = Field(min_length=1, max_length=16)
+
+
+class Termine(BaseModel):
+    upload_id: str | None = Field(default=None, max_length=600)
+
+
+def nombre_de_morceaux(fichier) -> int:
+    return -(-fichier["size"] // TAILLE_MORCEAU)
+
+
+@app.post("/files/{fichier_id}/multipart")
+def commencer_par_morceaux(fichier_id: uuid.UUID, user_id: str = Depends(utilisateur)):
     fichier = mon_fichier(fichier_id, user_id)
+    if fichier["uploaded"]:
+        raise HTTPException(409, "Ce fichier est déjà envoyé.")
+    try:
+        envoi = s3.create_multipart_upload(Bucket=B2_BUCKET, Key=fichier["storage_key"], ContentType=fichier["mime"])
+    except s3.exceptions.ClientError:
+        raise HTTPException(502, "Le stockage ne répond pas. Réessaie dans un instant.")
+    return {"upload_id": envoi["UploadId"], "part_size": TAILLE_MORCEAU, "parts": nombre_de_morceaux(fichier)}
+
+
+@app.post("/files/{fichier_id}/parts")
+def adresses_des_morceaux(fichier_id: uuid.UUID, demande: Morceaux, user_id: str = Depends(utilisateur)):
+    fichier = mon_fichier(fichier_id, user_id)
+    total = nombre_de_morceaux(fichier)
+    if fichier["uploaded"] or any(not 1 <= n <= total for n in demande.numeros):
+        raise HTTPException(422, "Morceau invalide.")
+    return {"urls": {
+        str(n): s3.generate_presigned_url(
+            "upload_part",
+            Params={"Bucket": B2_BUCKET, "Key": fichier["storage_key"], "UploadId": demande.upload_id, "PartNumber": n},
+            ExpiresIn=6 * 3600,
+        ) for n in demande.numeros
+    }}
+
+
+def assembler_les_morceaux(fichier, upload_id: str):
+    """Colle les morceaux reçus en un seul fichier chez Backblaze."""
+    morceaux, suite = [], None
+    try:
+        while True:
+            page = s3.list_parts(
+                Bucket=B2_BUCKET, Key=fichier["storage_key"], UploadId=upload_id,
+                **({"PartNumberMarker": suite} if suite else {}),
+            )
+            morceaux += [{"PartNumber": p["PartNumber"], "ETag": p["ETag"]} for p in page.get("Parts", [])]
+            suite = page.get("NextPartNumberMarker")
+            if not page.get("IsTruncated"):
+                break
+        if len(morceaux) != nombre_de_morceaux(fichier):
+            raise HTTPException(409, "Il manque des morceaux du fichier.")
+        s3.complete_multipart_upload(
+            Bucket=B2_BUCKET, Key=fichier["storage_key"], UploadId=upload_id, MultipartUpload={"Parts": morceaux},
+        )
+    except s3.exceptions.ClientError:
+        raise HTTPException(409, "Le fichier n'est pas arrivé.")
+
+
+@app.post("/files/{fichier_id}/complete")
+def confirmer_envoi(
+    fichier_id: uuid.UUID, taches: BackgroundTasks, termine: Termine | None = None,
+    user_id: str = Depends(utilisateur),
+):
+    fichier = mon_fichier(fichier_id, user_id)
+    if termine and termine.upload_id and not fichier["uploaded"]:
+        assembler_les_morceaux(fichier, termine.upload_id)
     try:
         recu = s3.head_object(Bucket=B2_BUCKET, Key=fichier["storage_key"])
     except s3.exceptions.ClientError:
