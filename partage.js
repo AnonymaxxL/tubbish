@@ -7,7 +7,11 @@ async function ouvrirLien() {
     const fichier = await serveur(`/shared/${lien}`);
     const jours = Math.ceil((new Date(fichier.expires_at) - Date.now()) / 86400000);
     el("nom").textContent = fichier.name;
-    el("infos").textContent = `${taille(fichier.size)} · expire dans ${jours} jour${jours > 1 ? "s" : ""} au plus`;
+    const heures = Math.ceil((new Date(fichier.expires_at) - Date.now()) / 3600000);
+    const reste = jours >= 2 ? `${jours} jours` : heures > 1 ? `${heures} heures` : "moins d'une heure";
+    el("infos").textContent = `${taille(fichier.size)} · expire dans ${reste} au plus`
+      + (fichier.remaining != null ? ` · ${fichier.remaining} téléchargement${fichier.remaining > 1 ? "s" : ""} restant${fichier.remaining > 1 ? "s" : ""}` : "");
+    el("mdp-bloc").hidden = !fichier.protected;
     preparerSignalement(fichier.name);
     el("contenu").hidden = false;
     afficherSurPage("");
@@ -45,7 +49,8 @@ function preparerSignalement(nom) {
 el("telecharger").addEventListener("click", async () => {
   el("telecharger").disabled = true;
   try {
-    const { url } = await serveur(`/shared/${lien}/download`);
+    if (!el("mdp-bloc").hidden && !el("mdp").value) throw new Error("Entre le mot de passe du lien.");
+    const { url } = await serveur(`/shared/${lien}/download`, "POST", { mot_de_passe: el("mdp").value });
     afficherSurPage("");
     location.assign(url);
   } catch (erreur) {

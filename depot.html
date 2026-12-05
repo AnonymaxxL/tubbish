@@ -73,6 +73,25 @@
     </div>
   </dialog>
 
+  <dialog id="lien-dialogue" class="destination" aria-labelledby="lien-titre">
+    <h2 id="lien-titre">Partager</h2>
+    <div id="lien-adresse-bloc" class="lien-adresse" hidden>
+      <input id="lien-adresse" type="text" readonly aria-label="Adresse du lien">
+      <button type="button" id="lien-copier" class="button button-line">Copier</button>
+    </div>
+    <div id="lien-reglages" class="lien-reglages">
+      <label>Le lien expire<select id="lien-duree"></select></label>
+      <label>Limite<select id="lien-limite"></select></label>
+      <label>Mot de passe<input id="lien-mdp" type="text" autocomplete="off" maxlength="100"></label>
+      <button type="button" id="lien-mdp-retirer" class="link-button" hidden></button>
+    </div>
+    <div class="destination-actions">
+      <button type="button" id="lien-ok" class="button">Créer et copier le lien</button>
+      <button type="button" id="lien-arreter" class="link-button" hidden>Arrêter le partage</button>
+      <button type="button" id="lien-fermer" class="link-button">Fermer</button>
+    </div>
+  </dialog>
+
   <dialog id="dossier-dialogue" class="destination" aria-labelledby="dossier-titre">
     <h2 id="dossier-titre">Déplacer vers</h2>
     <div id="dossier-choix" class="destination-choix"></div>
@@ -99,6 +118,7 @@
   <script src="notifications.js"></script>
   <script src="apercu.js"></script>
   <script src="dossiers.js"></script>
+  <script src="liens.js"></script>
   <script src="depot.js"></script>
   <script src="camera.js"></script>
 </body>

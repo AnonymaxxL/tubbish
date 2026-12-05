@@ -31,7 +31,8 @@ async function lireFichiers() {
     .eq("uploaded", true).order("created_at", { ascending: false });
   const base = "id, name, size, mime, expires_at, share_token";
   // Les colonnes des appareils et des dossiers n'existent qu'une fois leur mise en place faite
-  for (const colonnes of [`${base}, from_device, to_device, folder_id`, `${base}, from_device, to_device`, base]) {
+  const liens = "share_expires_at, share_max_downloads, share_downloads, share_protected";
+  for (const colonnes of [`${base}, from_device, to_device, folder_id, ${liens}`, `${base}, from_device, to_device, folder_id`, `${base}, from_device, to_device`, base]) {
     const lecture = await requete(colonnes);
     if (!lecture.error) return lecture;
   }
@@ -107,23 +108,7 @@ function dessiner() {
         afficher("");
         location.assign(url);
       }),
-      bouton(fichier.share_token ? "Copier le lien" : "Partager", async () => {
-        const { token } = await serveur(`/files/${fichier.id}/share`, "POST");
-        const lien = new URL(`partage.html?lien=${token}`, location.href).href;
-        await lister();
-        try {
-          await navigator.clipboard.writeText(lien);
-          afficher("Lien copié. Colle-le dans un message pour l'envoyer.");
-        } catch {
-          prompt("Copie ce lien :", lien);
-          afficher("");
-        }
-      }),
-      ...(fichier.share_token ? [bouton("Arrêter le partage", async () => {
-        await serveur(`/files/${fichier.id}/share`, "DELETE");
-        afficher("Le lien ne fonctionne plus.");
-        await lister();
-      })] : []),
+      bouton(fichier.share_token ? "Options du lien" : "Partager", () => ouvrirPartage(fichier)),
       ...(dossiers.actif ? [bouton("Déplacer", () => deplacerFichier(fichier))] : []),
       bouton("Supprimer", async () => {
         if (!confirm(`Supprimer « ${fichier.name} » ?`)) return;

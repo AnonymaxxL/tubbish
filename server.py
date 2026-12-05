@@ -3,6 +3,8 @@
 Les fichiers vont directement du navigateur vers Backblaze, sans passer par ici.
 """
 import base64
+import hashlib
+import hmac
 import json as jsonlib
 import logging
 import os
@@ -585,6 +587,63 @@ def vignettes(user_id: str = Depends(utilisateur)):
 
 
 # 4. Partage par lien
+class OptionsLien(BaseModel):
+    """Tout ce qui est absent reste inchangé ; null retire la limite."""
+    duree_heures: int | None = Field(default=None, ge=1, le=168)
+    max_telechargements: int | None = Field(default=None, ge=1, le=1000)
+    mot_de_passe: str | None = Field(default=None, max_length=100)  # "" = retirer
+
+
+class Connexion(BaseModel):
+    mot_de_passe: str = Field(default="", max_length=100)
+
+
+def brouiller(mot_de_passe: str, sel: bytes | None = None) -> str:
+    sel = sel or os.urandom(16)
+    h = hashlib.scrypt(mot_de_passe.encode(), salt=sel, n=2**14, r=8, p=1, dklen=32)
+    return f"{sel.hex()}${h.hex()}"
+
+
+def mot_de_passe_correct(mot_de_passe: str, stocke: str) -> bool:
+    try:
+        sel, _ = stocke.split("$")
+        return hmac.compare_digest(brouiller(mot_de_passe, bytes.fromhex(sel)), stocke)
+    except ValueError:
+        return False
+
+
+ESSAIS = {}  # lien -> (échecs, début de la fenêtre) : freine les essais de mots de passe
+MAX_ESSAIS = 8
+FENETRE_ESSAIS = 900
+
+
+def verifier_essais(lien):
+    echecs, debut = ESSAIS.get(str(lien), (0, 0))
+    if time.time() - debut > FENETRE_ESSAIS:
+        ESSAIS.pop(str(lien), None)
+    elif echecs >= MAX_ESSAIS:
+        raise HTTPException(429, "Trop d'essais. Réessaie dans quelques minutes.")
+
+
+def noter_echec(lien):
+    echecs, debut = ESSAIS.get(str(lien), (0, time.time()))
+    ESSAIS[str(lien)] = (echecs + 1, debut)
+
+
+def date_de(valeur):
+    return datetime.fromisoformat(valeur.replace("Z", "+00:00"))
+
+
+def etat_du_lien(fichier):
+    return {
+        "token": fichier["share_token"],
+        "expires_at": fichier.get("share_expires_at"),
+        "max_downloads": fichier.get("share_max_downloads"),
+        "downloads": fichier.get("share_downloads") or 0,
+        "protected": bool(fichier.get("share_protected")),
+    }
+
+
 def fichier_partage(lien: uuid.UUID):
     lignes = base("GET", params={
         "share_token": f"eq.{lien}",
@@ -593,19 +652,45 @@ def fichier_partage(lien: uuid.UUID):
     })
     if not lignes:
         raise HTTPException(404, "Ce lien n'est plus valable.")
-    return lignes[0]
+    fichier = lignes[0]
+    fin = fichier.get("share_expires_at")
+    if fin and date_de(fin) <= datetime.now(timezone.utc):
+        raise HTTPException(404, "Ce lien a expiré.")
+    limite = fichier.get("share_max_downloads")
+    if limite and (fichier.get("share_downloads") or 0) >= limite:
+        raise HTTPException(410, "Ce lien a atteint sa limite de téléchargements.")
+    return fichier
 
 
 @app.post("/files/{fichier_id}/share")
-def creer_lien(fichier_id: uuid.UUID, user_id: str = Depends(utilisateur)):
+def creer_lien(fichier_id: uuid.UUID, options: OptionsLien | None = None, user_id: str = Depends(utilisateur)):
     fichier = mon_fichier(fichier_id, user_id)
     if not fichier["uploaded"]:
         raise HTTPException(409, "L'envoi de ce fichier n'est pas terminé.")
-    lien = fichier.get("share_token")
-    if not lien:
-        lien = str(uuid.uuid4())
-        base("PATCH", params={"id": f"eq.{fichier['id']}"}, json={"share_token": lien})
-    return {"token": lien}
+    modif = {}
+    if not fichier.get("share_token"):
+        modif["share_token"] = str(uuid.uuid4())
+    if options is not None:
+        envoyes = options.model_fields_set
+        if "duree_heures" in envoyes:
+            modif["share_expires_at"] = (
+                (datetime.now(timezone.utc) + timedelta(hours=options.duree_heures)).isoformat()
+                if options.duree_heures else None
+            )
+        if "max_telechargements" in envoyes:
+            modif["share_max_downloads"] = options.max_telechargements
+            if options.max_telechargements != fichier.get("share_max_downloads"):
+                modif["share_downloads"] = 0
+        if "mot_de_passe" in envoyes:
+            mdp = (options.mot_de_passe or "").strip()
+            modif["share_password"] = brouiller(mdp) if mdp else None
+            modif["share_protected"] = bool(mdp)
+    if modif:
+        try:
+            fichier = base("PATCH", params={"id": f"eq.{fichier['id']}"}, json=modif)[0]
+        except HTTPException:
+            raise HTTPException(503, "Les options de lien ne sont pas encore activées (liens.sql).")
+    return etat_du_lien(fichier)
 
 
 @app.delete("/files/{fichier_id}/share")
@@ -617,15 +702,48 @@ def arreter_partage(fichier_id: uuid.UUID, user_id: str = Depends(utilisateur)):
 
 @app.get("/shared/{lien}")
 def voir_lien(lien: uuid.UUID):
-    """Sans compte : seulement le nom, la taille et la date d'expiration."""
+    """Sans compte : seulement le nom, la taille, l'expiration et si un mot de passe est demandé."""
     fichier = fichier_partage(lien)
-    return {champ: fichier[champ] for champ in ("name", "size", "expires_at")}
+    fin = min(date_de(fichier["expires_at"]), date_de(fichier["share_expires_at"])) \
+        if fichier.get("share_expires_at") else date_de(fichier["expires_at"])
+    limite = fichier.get("share_max_downloads")
+    return {
+        "name": fichier["name"], "size": fichier["size"], "expires_at": fin.isoformat(),
+        "protected": bool(fichier.get("share_protected")),
+        "remaining": (limite - (fichier.get("share_downloads") or 0)) if limite else None,
+    }
+
+
+def delivrer(lien, mot_de_passe):
+    fichier = fichier_partage(lien)
+    if fichier.get("share_protected"):
+        verifier_essais(lien)
+        if not mot_de_passe_correct(mot_de_passe, fichier.get("share_password") or ""):
+            noter_echec(lien)
+            raise HTTPException(403, "Mot de passe incorrect.")
+    limite = fichier.get("share_max_downloads")
+    if limite:
+        # Le compteur n'augmente que si personne d'autre n'a pris la dernière place entre-temps
+        deja = fichier.get("share_downloads") or 0
+        pris = base("PATCH", params={"id": f"eq.{fichier['id']}", "share_downloads": f"eq.{deja}"},
+                    json={"share_downloads": deja + 1})
+        if not pris:
+            return delivrer(lien, mot_de_passe)
+    elif "share_downloads" in fichier:
+        base("PATCH", params={"id": f"eq.{fichier['id']}"}, json={"share_downloads": (fichier["share_downloads"] or 0) + 1})
+    return {"url": adresse_de_telechargement(fichier)}
 
 
 @app.get("/shared/{lien}/download")
 def telecharger_lien(lien: uuid.UUID, user_id: str = Depends(utilisateur)):
-    """Avec un compte : toute personne qui a le lien peut télécharger."""
-    return {"url": adresse_de_telechargement(fichier_partage(lien))}
+    """Ancienne adresse, pour les liens sans mot de passe."""
+    return delivrer(lien, "")
+
+
+@app.post("/shared/{lien}/download")
+def telecharger_lien_protege(lien: uuid.UUID, connexion: Connexion, user_id: str = Depends(utilisateur)):
+    """Avec un compte : toute personne qui a le lien (et le mot de passe s'il y en a un) peut télécharger."""
+    return delivrer(lien, connexion.mot_de_passe)
 
 
 @app.delete("/files/{fichier_id}")

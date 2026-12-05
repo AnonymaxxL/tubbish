@@ -180,3 +180,9 @@ dialog.destination::backdrop { background: rgba(0, 0, 0, 0.7); }
   .how ol, .rules { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+.lien-adresse { display: flex; gap: 8px; margin-bottom: 14px; }
+.lien-adresse input { flex: 1; min-width: 0; font-size: 0.85rem; }
+.lien-adresse .button { width: auto; padding-inline: 16px; }
+.lien-reglages { display: grid; gap: 12px; }
+.lien-reglages .link-button { justify-self: start; color: var(--accent); font-size: 0.85rem; padding: 4px 0; }
