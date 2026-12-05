@@ -17,10 +17,10 @@ let dejaVus = null;
 // Prévient quand un fichier arrive d'un autre appareil pendant que la page est ouverte
 function annoncerArrivees(fichiers) {
   const ids = new Set(fichiers.map((f) => f.id));
-  const nouveaux = dejaVus ? fichiers.filter((f) => !dejaVus.has(f.id) && appareils.moi && f.from_device && f.from_device !== appareils.moi) : [];
+  const nouveaux = dejaVus ? fichiers.filter((f) => !dejaVus.has(f.id) && (f.drop_id || f.sender_name || (appareils.moi && f.from_device && f.from_device !== appareils.moi))) : [];
   dejaVus = ids;
   if (!nouveaux.length) return;
-  const de = nomAppareil(nouveaux[0].from_device);
+  const de = nouveaux[0].sender_name || nomAppareil(nouveaux[0].from_device);
   if (nouveaux.length === 1 && nouveaux[0].kind === "texte") return afficher(`Un texte vient d'arriver${de ? ` de ${de}` : ""}.`);
   afficher(nouveaux.length > 1
     ? `${nouveaux.length} nouveaux éléments sont arrivés${de ? ` de ${de}` : ""}.`
@@ -31,9 +31,10 @@ async function lireFichiers() {
   const requete = (colonnes) => client.from("files").select(colonnes)
     .eq("uploaded", true).order("created_at", { ascending: false });
   const base = "id, name, size, mime, expires_at, share_token, created_at";
+  const depots = "sender_name, drop_id";
   // Les colonnes des appareils et des dossiers n'existent qu'une fois leur mise en place faite
   const liens = "share_expires_at, share_max_downloads, share_downloads, share_protected";
-  for (const colonnes of [`${base}, from_device, to_device, folder_id, ${liens}`, `${base}, from_device, to_device, folder_id`, `${base}, from_device, to_device`, base]) {
+  for (const colonnes of [`${base}, from_device, to_device, folder_id, ${liens}, ${depots}`, `${base}, from_device, to_device, folder_id, ${liens}`, `${base}, from_device, to_device, folder_id`, `${base}, from_device, to_device`, base]) {
     const lecture = await requete(colonnes);
     if (!lecture.error) return lecture;
   }
@@ -82,7 +83,12 @@ function dessiner() {
     infos.textContent = `${taille(fichier.size)} · expire dans ${jours} jour${jours > 1 ? "s" : ""} au plus`;
     textes.append(nom, infos);
 
-    if (fichier.to_device) {
+    if (fichier.drop_id || fichier.sender_name) {
+      const badge = document.createElement("span");
+      badge.className = "badge";
+      badge.textContent = `Reçu de ${fichier.sender_name || "un visiteur"}`;
+      textes.append(badge);
+    } else if (fichier.to_device) {
       const de = nomAppareil(fichier.from_device);
       const badge = document.createElement("span");
       badge.className = "badge";

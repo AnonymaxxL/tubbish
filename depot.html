@@ -36,6 +36,7 @@
       <input id="fichier" type="file" multiple hidden>
       <button class="button button-line" type="button" id="texte-ouvrir" hidden>Envoyer du texte ou un lien</button>
       <button class="button button-line" type="button" id="photo">Prendre une photo ou une vidéo</button>
+      <button class="link-button" type="button" id="depot-ouvrir">Recevoir des fichiers d'autres personnes</button>
       <p class="aide">2 Go maximum par fichier, 3 Go au total. Vidéos de 15 s à 30 min. Suppression après 7 jours.</p>
       <p id="message" class="message" role="status"></p>
       <progress id="progression" max="100" value="0" hidden></progress>
@@ -71,6 +72,29 @@
     <div class="destination-actions">
       <button type="button" id="destination-ok" class="button">Continuer</button>
       <button type="button" id="destination-annuler" class="link-button">Annuler</button>
+    </div>
+  </dialog>
+
+  <dialog id="depot-dialogue" class="destination" aria-labelledby="depot-titre-fenetre">
+    <h2 id="depot-titre-fenetre">Recevoir des fichiers</h2>
+    <p class="aide">Un lien que n'importe qui peut ouvrir pour t'envoyer des fichiers, sans compte. Ils arrivent dans ton dépôt et comptent dans tes 3 Go.</p>
+    <div id="depot-adresse-bloc" class="lien-adresse" hidden>
+      <input id="depot-adresse" type="text" readonly aria-label="Adresse du dépôt">
+      <button type="button" id="depot-copier" class="button button-line">Copier</button>
+    </div>
+    <p id="depot-recus" class="aide"></p>
+    <div class="lien-reglages">
+      <label id="depot-actif-bloc" class="case" hidden><input id="depot-actif" type="checkbox"> Lien actif</label>
+      <label>Titre de la page<input id="depot-titre" type="text" maxlength="60" placeholder="Envoie-moi un fichier"></label>
+      <label>Taille maximum par fichier<select id="depot-taille"></select></label>
+      <label>Le lien expire<select id="depot-duree"></select></label>
+      <button type="button" id="depot-nouveau" class="link-button" hidden></button>
+      <p id="depot-nouveau-aide" class="aide" hidden>L'ancien lien cessera de fonctionner.</p>
+    </div>
+    <p class="aide">Ces fichiers viennent de personnes que tu ne connais peut-être pas : n'ouvre pas ce dont tu n'es pas sûr. Chaque lien accepte 30 fichiers à la fois.</p>
+    <div class="destination-actions">
+      <button type="button" id="depot-ok" class="button">Activer et copier le lien</button>
+      <button type="button" id="depot-fermer" class="link-button">Fermer</button>
     </div>
   </dialog>
 
@@ -138,6 +162,7 @@
   <script src="dossiers.js"></script>
   <script src="qrcode.js"></script>
   <script src="liens.js"></script>
+  <script src="depots.js"></script>
   <script src="textes.js"></script>
   <script src="depot.js"></script>
   <script src="camera.js"></script>

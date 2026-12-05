@@ -17,7 +17,7 @@ from urllib.parse import quote
 import boto3
 import httpx
 from botocore.config import Config
-from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
 from cryptography.hazmat.primitives import serialization
 from fastapi.middleware.cors import CORSMiddleware
 from py_vapid import Vapid01
@@ -206,13 +206,17 @@ def sante(taches: BackgroundTasks):
     return {"ok": True, **etat}
 
 
+def verifier_place(user_id: str, taille: int, plein: str = "Ton dépôt est plein (3 Go maximum)."):
+    actifs = base("GET", params={"select": "owner,size", "expires_at": f"gt.{maintenant()}"})
+    if sum(f["size"] for f in actifs if f["owner"] == user_id) + taille > MAX_PAR_PERSONNE:
+        raise HTTPException(413, plein)
+    if sum(f["size"] for f in actifs) + taille > MAX_TOTAL:
+        raise HTTPException(507, "Tubbish n'a plus assez de place pour le moment.")
+
+
 @app.post("/uploads")
 def preparer_envoi(fichier: NouveauFichier, user_id: str = Depends(utilisateur)):
-    actifs = base("GET", params={"select": "owner,size", "expires_at": f"gt.{maintenant()}"})
-    if sum(f["size"] for f in actifs if f["owner"] == user_id) + fichier.size > MAX_PAR_PERSONNE:
-        raise HTTPException(413, "Ton dépôt est plein (3 Go maximum).")
-    if sum(f["size"] for f in actifs) + fichier.size > MAX_TOTAL:
-        raise HTTPException(507, "Tubbish n'a plus assez de place pour le moment.")
+    verifier_place(user_id, fichier.size)
 
     mime = fichier.mime or "application/octet-stream"
     cle = f"{user_id}/{uuid.uuid4()}"
@@ -368,7 +372,7 @@ def prevenir_de_l_arrivee(fichier):
     except Exception:
         logging.exception("Notifications impossibles")
         return
-    de = appareils.get(fichier.get("from_device"))
+    de = appareils.get(fichier.get("from_device")) or fichier.get("sender_name") or ("un visiteur" if fichier.get("drop_id") else None)
     message = jsonlib.dumps({
         "title": "Tubbish",
         "body": ("Un texte vient d'arriver" if fichier.get("texte") else f"« {fichier['name']} » vient d'arriver") + (f" de {de}." if de else "."),
@@ -394,6 +398,149 @@ def prevenir_de_l_arrivee(fichier):
                 logging.warning("Notification refusée (%s)", statut)
         except Exception:
             logging.exception("Notification impossible")
+
+
+# 6. Dépôt public : recevoir des fichiers de personnes sans compte
+MAX_PAR_LIEN = 30  # fichiers encore présents reçus par un même lien
+ESSAIS_DEPOT = {}  # adresse -> heures des envois récents
+MAX_DEPOTS_PAR_HEURE = 15
+
+
+class Reglages(BaseModel):
+    active: bool = True
+    title: str = Field(default="", max_length=60)
+    max_file_mb: int = Field(default=100, ge=1, le=500)
+    duree_heures: int | None = Field(default=None, ge=1, le=720)
+    nouveau_lien: bool = False
+
+
+class DepotFichier(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    size: int = Field(ge=1, le=500 * 1024**2)
+    mime: str = Field(default="application/octet-stream", max_length=150)
+    sender: str = Field(default="", max_length=40)
+
+
+def etat_du_depot(depot):
+    if not depot:
+        return {"exists": False}
+    recus = base("GET", params={"drop_id": f"eq.{depot['id']}", "uploaded": "eq.true",
+                                "expires_at": f"gt.{maintenant()}", "select": "id"})
+    return {
+        "exists": True, "token": depot["token"], "title": depot["title"], "active": depot["active"],
+        "max_file_mb": depot["max_file_mb"], "expires_at": depot.get("expires_at"), "received": len(recus),
+    }
+
+
+def mon_depot(user_id: str):
+    lignes = base("GET", params={"owner": f"eq.{user_id}"}, table="drops")
+    return lignes[0] if lignes else None
+
+
+@app.get("/drop")
+def lire_depot(user_id: str = Depends(utilisateur)):
+    return etat_du_depot(mon_depot(user_id))
+
+
+@app.post("/drop")
+def regler_depot(reglages: Reglages, user_id: str = Depends(utilisateur)):
+    modif = {
+        "active": reglages.active, "title": " ".join(reglages.title.split()),
+        "max_file_mb": reglages.max_file_mb,
+        "expires_at": (datetime.now(timezone.utc) + timedelta(hours=reglages.duree_heures)).isoformat()
+        if reglages.duree_heures else None,
+    }
+    if "duree_heures" not in reglages.model_fields_set:
+        modif.pop("expires_at")
+    depot = mon_depot(user_id)
+    if not depot:
+        depot = base("POST", json={"owner": user_id, **modif}, table="drops")[0]
+    else:
+        if reglages.nouveau_lien:
+            modif["token"] = str(uuid.uuid4())
+        depot = base("PATCH", params={"id": f"eq.{depot['id']}"}, json=modif, table="drops")[0]
+    return etat_du_depot(depot)
+
+
+def depot_ouvert(token: uuid.UUID):
+    lignes = base("GET", params={"token": f"eq.{token}"}, table="drops")
+    if not lignes:
+        raise HTTPException(404, "Ce lien de dépôt n'existe pas.")
+    depot = lignes[0]
+    if not depot["active"]:
+        raise HTTPException(404, "Ce lien de dépôt est désactivé.")
+    if depot.get("expires_at") and date_de(depot["expires_at"]) <= datetime.now(timezone.utc):
+        raise HTTPException(404, "Ce lien de dépôt a expiré.")
+    return depot
+
+
+def adresse_du_visiteur(requete: Request):
+    transmise = requete.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    return transmise or (requete.client.host if requete.client else "?")
+
+
+def limiter_les_depots(adresse: str):
+    maintenant_s = time.time()
+    recents = [t for t in ESSAIS_DEPOT.get(adresse, []) if maintenant_s - t < 3600]
+    if len(recents) >= MAX_DEPOTS_PAR_HEURE:
+        raise HTTPException(429, "Trop d'envois depuis ta connexion. Réessaie dans une heure.")
+    recents.append(maintenant_s)
+    ESSAIS_DEPOT[adresse] = recents
+    if len(ESSAIS_DEPOT) > 5000:  # on évite que la mémoire grossisse indéfiniment
+        for cle in [c for c, v in ESSAIS_DEPOT.items() if not v or maintenant_s - v[-1] > 3600]:
+            ESSAIS_DEPOT.pop(cle, None)
+
+
+@app.get("/drops/{token}")
+def voir_depot(token: uuid.UUID):
+    """Sans compte : seulement le titre choisi et les limites."""
+    depot = depot_ouvert(token)
+    return {"title": depot["title"], "max_file": depot["max_file_mb"] * 1024**2, "expires_at": depot.get("expires_at")}
+
+
+@app.post("/drops/{token}/uploads")
+def deposer(token: uuid.UUID, fichier: DepotFichier, requete: Request):
+    depot = depot_ouvert(token)
+    if fichier.size > depot["max_file_mb"] * 1024**2:
+        raise HTTPException(413, f"Ce fichier dépasse la limite de {depot['max_file_mb']} Mo.")
+    limiter_les_depots(adresse_du_visiteur(requete))
+    presents = base("GET", params={"drop_id": f"eq.{depot['id']}", "expires_at": f"gt.{maintenant()}", "select": "id"})
+    if len(presents) >= MAX_PAR_LIEN:
+        raise HTTPException(429, "Ce lien a reçu trop de fichiers pour le moment. Réessaie plus tard.")
+    verifier_place(depot["owner"], fichier.size, "Le dépôt de cette personne est plein.")
+    mime = fichier.mime or "application/octet-stream"
+    cle = f"{depot['owner']}/{uuid.uuid4()}"
+    expediteur = " ".join(fichier.sender.split())
+    ligne = base("POST", json={
+        "owner": depot["owner"], "name": fichier.name, "size": fichier.size, "mime": mime,
+        "storage_key": cle, "drop_id": depot["id"], "sender_name": expediteur or None,
+    })[0]
+    adresse = s3.generate_presigned_url(
+        "put_object",
+        Params={"Bucket": B2_BUCKET, "Key": cle, "ContentType": mime, "ContentLength": fichier.size},
+        ExpiresIn=3 * 3600,
+    )
+    return {"id": ligne["id"], "upload_url": adresse, "content_type": mime}
+
+
+@app.post("/drops/{token}/files/{fichier_id}/complete")
+def finir_le_depot(token: uuid.UUID, fichier_id: uuid.UUID, taches: BackgroundTasks):
+    depot = depot_ouvert(token)
+    lignes = base("GET", params={"id": f"eq.{fichier_id}", "drop_id": f"eq.{depot['id']}"})
+    if not lignes:
+        raise HTTPException(404, "Fichier introuvable.")
+    fichier = lignes[0]
+    try:
+        recu = s3.head_object(Bucket=B2_BUCKET, Key=fichier["storage_key"])
+    except s3.exceptions.ClientError:
+        raise HTTPException(409, "Le fichier n'est pas arrivé.")
+    if recu["ContentLength"] != fichier["size"]:
+        effacer(fichier)
+        raise HTTPException(409, "Le fichier reçu est incomplet.")
+    if not fichier["uploaded"]:
+        base("PATCH", params={"id": f"eq.{fichier['id']}"}, json={"uploaded": True})
+        taches.add_task(prevenir_de_l_arrivee, fichier)
+    return {"ok": True}
 
 
 # 5. Textes et liens entre ses appareils

@@ -90,7 +90,7 @@ function afficher(texte, { attente = false, actions = [], quandFerme = null, dur
 
 // Parler au serveur, avec la session si la personne est connectée
 async function serveur(chemin, method = "GET", corps) {
-  const { data } = await client.auth.getSession();
+  const { data } = client ? await client.auth.getSession() : { data: {} }; // pages publiques : pas de compte
   const entetes = { "Content-Type": "application/json" };
   if (data.session) entetes.Authorization = `Bearer ${data.session.access_token}`;
 

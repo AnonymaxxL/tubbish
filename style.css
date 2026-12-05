@@ -193,3 +193,8 @@ dialog.destination::backdrop { background: rgba(0, 0, 0, 0.7); }
 .texte-corps { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .texte-corps.ouvert { display: block; }
 #texte-zone { width: 100%; box-sizing: border-box; resize: vertical; min-height: 120px; font: inherit; }
+.liste-envois { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 8px; }
+.liste-envois li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--ligne); border-radius: 10px; overflow-wrap: anywhere; }
+.liste-envois li.ok strong { color: var(--accent); }
+.liste-envois li.erreur strong { color: #ff8a80; }
+#choisir { margin-top: 16px; }

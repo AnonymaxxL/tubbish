@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Envoyer un fichier | Tubbish</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="style.css">
+  <meta name="theme-color" content="#101216">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="header">
+    <a class="brand" href="index.html">Tubbish<span>.</span></a>
+    <nav><a href="index.html">Accueil</a></nav>
+  </header>
+
+  <main class="page">
+    <h1 id="titre">Envoyer un fichier</h1>
+    <p id="message" class="message" role="status">Chargement…</p>
+    <section id="contenu" hidden>
+      <p class="aide">Pas besoin de compte. Choisis tes fichiers, ils arrivent directement chez la personne qui t'a donné ce lien.</p>
+      <label>Ton prénom (facultatif)<input id="expediteur" type="text" maxlength="40" autocomplete="given-name" placeholder="Pour qu'on sache de qui ça vient"></label>
+      <button class="button choisir" type="button" id="choisir">Choisir des fichiers</button>
+      <input id="fichiers" type="file" multiple hidden>
+      <ul id="envois" class="liste-envois"></ul>
+      <p id="limites" class="aide"></p>
+      <p class="aide">Les fichiers sont supprimés au bout de 7 jours. N'envoie rien d'illégal : voir les <a href="conditions.html">conditions d'utilisation</a>.</p>
+    </section>
+  </main>
+
+  <footer><nav class="liens" aria-label="Informations légales"><a href="mentions-legales.html">Mentions légales</a><a href="conditions.html">Conditions d'utilisation</a><a href="confidentialite.html">Confidentialité</a></nav></footer>
+
+  <script src="config.js"></script>
+  <script src="commun.js"></script>
+  <script src="deposer.js"></script>
+</body>
+</html>
