@@ -57,7 +57,7 @@ if (!client) {
 
 // 4. Après l'inscription : un écran qui invite à consulter sa boîte mail
 // Le lien de l'e-mail ouvre une page de confirmation : l'appareil d'origine continue de son côté
-const redirection = new URL(`confirme.html${suite && `?${suite}`}`, location.href).href;
+const redirection = new URL(`confirme.html?${suite || "depuis=mail"}`, location.href).href;
 const ecran = document.getElementById("verifier");
 const renvoyer = document.getElementById("renvoyer");
 let adresse = "";

@@ -13,6 +13,12 @@ async function verifier() {
     message.textContent = "Le service ne répond pas. Recharge la page.";
     return;
   }
+  // Le lien de l'e-mail pointe vers ce site : on valide le jeton ici
+  const jeton = new URLSearchParams(location.search).get("token_hash");
+  if (jeton) {
+    await client.auth.verifyOtp({ token_hash: jeton, type: "recovery" });
+    history.replaceState(null, "", location.pathname);
+  }
   const { data } = await client.auth.getSession();
   if (data.session) {
     formulaire.hidden = false;
