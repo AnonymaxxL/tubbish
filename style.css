@@ -198,3 +198,9 @@ dialog.destination::backdrop { background: rgba(0, 0, 0, 0.7); }
 .liste-envois li.ok strong { color: var(--accent); }
 .liste-envois li.erreur strong { color: #ff8a80; }
 #choisir { margin-top: 16px; }
+
+.menu-compte { position: relative; }
+.menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 220px; padding: 6px; border: 1px solid var(--ligne); border-radius: 12px; background: var(--surface); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); }
+.menu[hidden] { display: none; }
+.menu button { display: block; width: 100%; padding: 12px 14px; border: 0; border-radius: 8px; background: none; color: var(--titre); font: inherit; text-align: left; cursor: pointer; }
+.menu button:hover, .menu button:focus-visible { background: var(--fond); }

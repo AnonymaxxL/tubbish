@@ -62,4 +62,18 @@ async function ouvrirDepot() {
   fenetre.showModal();
 }
 
+// Menu du compte (en haut à droite) : les actions rares y sont rangées
+const menu = el("menu");
+function fermerMenu() {
+  menu.hidden = true;
+  el("menu-ouvrir").setAttribute("aria-expanded", "false");
+}
+el("menu-ouvrir").addEventListener("click", (e) => {
+  e.stopPropagation();
+  menu.hidden = !menu.hidden;
+  el("menu-ouvrir").setAttribute("aria-expanded", String(!menu.hidden));
+});
+document.addEventListener("click", (e) => { if (!menu.contains(e.target)) fermerMenu(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") fermerMenu(); });
+menu.addEventListener("click", fermerMenu);
 el("depot-ouvrir").addEventListener("click", ouvrirDepot);

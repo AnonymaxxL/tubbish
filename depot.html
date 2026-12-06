@@ -19,7 +19,15 @@
       <button id="ouvrir-recherche" class="icone" type="button" aria-label="Rechercher un fichier">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       </button>
-      <button id="deconnexion" class="link-button" type="button">Se déconnecter</button>
+      <div class="menu-compte">
+        <button id="menu-ouvrir" class="icone" type="button" aria-label="Menu du compte" aria-haspopup="true" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+        </button>
+        <div id="menu" class="menu" role="menu" hidden>
+          <button id="depot-ouvrir" type="button" role="menuitem">Recevoir des fichiers</button>
+          <button id="deconnexion" type="button" role="menuitem">Se déconnecter</button>
+        </div>
+      </div>
     </nav>
     <div id="barre-recherche" class="barre-recherche">
       <input id="recherche" type="search" placeholder="Rechercher un fichier ou un texte" aria-label="Rechercher un fichier" autocomplete="off">
@@ -36,7 +44,6 @@
       <input id="fichier" type="file" multiple hidden>
       <button class="button button-line" type="button" id="texte-ouvrir" hidden>Envoyer du texte ou un lien</button>
       <button class="button button-line" type="button" id="photo">Prendre une photo ou une vidéo</button>
-      <button class="link-button" type="button" id="depot-ouvrir">Recevoir des fichiers d'autres personnes</button>
       <p class="aide">2 Go maximum par fichier, 3 Go au total. Vidéos de 15 s à 30 min. Suppression après 7 jours.</p>
       <p id="message" class="message" role="status"></p>
       <progress id="progression" max="100" value="0" hidden></progress>
