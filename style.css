@@ -204,3 +204,22 @@ dialog.destination::backdrop { background: rgba(0, 0, 0, 0.7); }
 .menu[hidden] { display: none; }
 .menu button { display: block; width: 100%; padding: 12px 14px; border: 0; border-radius: 8px; background: none; color: var(--titre); font: inherit; text-align: left; cursor: pointer; }
 .menu button:hover, .menu button:focus-visible { background: var(--fond); }
+
+/* Activité */
+.jauge { height: 12px; border-radius: 6px; background: var(--surface); border: 1px solid var(--ligne); overflow: hidden; margin: 12px 0 6px; }
+.jauge span { display: block; height: 100%; background: var(--accent); }
+.chiffres { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 12px 0; }
+.chiffre { padding: 14px; border: 1px solid var(--ligne); border-radius: 12px; background: var(--surface); }
+.chiffre strong { display: block; font-size: 1.8rem; }
+.chiffre span { font-size: 0.85rem; }
+.jours { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 150px; margin: 12px 0 6px; align-items: end; }
+.jour { display: grid; grid-template-rows: 18px 1fr 18px; justify-items: center; height: 100%; font-size: 0.8rem; }
+.jour i { align-self: end; width: 100%; max-width: 36px; border-radius: 6px 6px 2px 2px; background: var(--accent); }
+.jour small { color: var(--texte); }
+.liste-simple { list-style: none; margin: 10px 0; display: grid; }
+.liste-simple li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--ligne); overflow-wrap: anywhere; }
+.liste-simple li div span { display: block; font-size: 0.85rem; }
+.liste-simple .droite { flex: none; font-size: 0.8rem; text-align: right; }
+@media (min-width: 720px) { .chiffres { grid-template-columns: repeat(4, 1fr); } }
+.menu a { display: block; padding: 12px 14px; border-radius: 8px; color: var(--titre); text-decoration: none; }
+.menu a:hover, .menu a:focus-visible { background: var(--fond); }

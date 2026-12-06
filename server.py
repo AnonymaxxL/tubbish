@@ -206,6 +206,14 @@ def sante(taches: BackgroundTasks):
     return {"ok": True, **etat}
 
 
+def journal(user_id, genre, nom=None, taille=None, detail=None):
+    """Note un événement dans l'historique. Ne bloque jamais l'action en cours."""
+    try:
+        base("POST", json={"owner": user_id, "kind": genre, "name": nom, "size": taille, "detail": detail}, table="events")
+    except Exception:
+        logging.warning("Historique indisponible (activite.sql pas lancé ?)")
+
+
 def verifier_place(user_id: str, taille: int, plein: str = "Ton dépôt est plein (3 Go maximum)."):
     actifs = base("GET", params={"select": "owner,size", "expires_at": f"gt.{maintenant()}"})
     if sum(f["size"] for f in actifs if f["owner"] == user_id) + taille > MAX_PAR_PERSONNE:
@@ -400,6 +408,51 @@ def prevenir_de_l_arrivee(fichier):
             logging.exception("Notification impossible")
 
 
+# 7. Statistiques et historique
+CONSERVATION_HISTORIQUE = 90  # jours
+
+
+@app.get("/activity")
+def activite(user_id: str = Depends(utilisateur)):
+    maintenant_d = datetime.now(timezone.utc)
+    try:
+        base("DELETE", params={"owner": f"eq.{user_id}",
+                               "created_at": f"lt.{(maintenant_d - timedelta(days=CONSERVATION_HISTORIQUE)).isoformat()}"}, table="events")
+        evenements = base("GET", params={"owner": f"eq.{user_id}", "order": "created_at.desc", "limit": "500"}, table="events")
+        actif = True
+    except HTTPException:
+        evenements, actif = [], False  # activite.sql pas encore lancé
+    fichiers = [f for f in base("GET", params={"owner": f"eq.{user_id}", "expires_at": f"gt.{maintenant()}"}) if f["uploaded"]]
+    depuis = maintenant_d - timedelta(days=30)
+    recents = [e for e in evenements if date_de(e["created_at"]) >= depuis]
+    jours = {}
+    for e in evenements:
+        jour = date_de(e["created_at"]).astimezone(timezone.utc).date()
+        if (maintenant_d.date() - jour).days < 7 and e["kind"] in ("envoi", "telechargement", "depot"):
+            jours.setdefault(str(jour), {"envoi": 0, "telechargement": 0, "depot": 0})[e["kind"]] += 1
+    populaires = sorted((f for f in fichiers if f.get("share_downloads")), key=lambda f: -f["share_downloads"])[:5]
+    return {
+        "actif": actif,
+        "espace": {"utilise": sum(f["size"] for f in fichiers), "maximum": MAX_PAR_PERSONNE, "fichiers": len(fichiers)},
+        "mois": {
+            "envois": sum(1 for e in recents if e["kind"] == "envoi"),
+            "octets": sum(e["size"] or 0 for e in recents if e["kind"] == "envoi"),
+            "telechargements": sum(1 for e in recents if e["kind"] == "telechargement"),
+            "depots": sum(1 for e in recents if e["kind"] == "depot"),
+            "textes": sum(1 for e in recents if e["kind"] == "texte"),
+        },
+        "jours": jours,
+        "populaires": [{"name": f["name"], "downloads": f["share_downloads"]} for f in populaires],
+        "historique": [{k: e[k] for k in ("kind", "name", "size", "detail", "created_at")} for e in evenements[:100]],
+    }
+
+
+@app.delete("/activity")
+def effacer_l_historique(user_id: str = Depends(utilisateur)):
+    base("DELETE", params={"owner": f"eq.{user_id}"}, table="events")
+    return {"ok": True}
+
+
 # 6. Dépôt public : recevoir des fichiers de personnes sans compte
 MAX_PAR_LIEN = 30  # fichiers encore présents reçus par un même lien
 ESSAIS_DEPOT = {}  # adresse -> heures des envois récents
@@ -540,6 +593,7 @@ def finir_le_depot(token: uuid.UUID, fichier_id: uuid.UUID, taches: BackgroundTa
     if not fichier["uploaded"]:
         base("PATCH", params={"id": f"eq.{fichier['id']}"}, json={"uploaded": True})
         taches.add_task(prevenir_de_l_arrivee, fichier)
+        taches.add_task(journal, depot["owner"], "depot", fichier["name"], fichier["size"], fichier.get("sender_name") or "un visiteur")
     return {"ok": True}
 
 
@@ -576,6 +630,8 @@ def envoyer_texte(texte: NouveauTexte, taches: BackgroundTasks, user_id: str = D
         "owner": user_id, "texte": True, "name": "texte",
         "from_device": ligne.get("from_device"), "to_device": ligne.get("to_device"),
     })
+    taches.add_task(journal, user_id, "texte", None, len(corps),
+                    "vers un appareil" if texte.to_device else "pour tous tes appareils")
     return {"id": ligne["id"]}
 
 
@@ -704,6 +760,7 @@ def confirmer_envoi(
     if not fichier["uploaded"]:  # une seule notification, même si la confirmation arrive deux fois
         base("PATCH", params={"id": f"eq.{fichier['id']}"}, json={"uploaded": True})
         taches.add_task(prevenir_de_l_arrivee, fichier)
+        taches.add_task(journal, user_id, "envoi", fichier["name"], fichier["size"])
     return {"ok": True}
 
 
@@ -875,10 +932,13 @@ def creer_lien(fichier_id: uuid.UUID, options: OptionsLien | None = None, user_i
             modif["share_password"] = brouiller(mdp) if mdp else None
             modif["share_protected"] = bool(mdp)
     if modif:
+        nouveau_lien = "share_token" in modif
         try:
             fichier = base("PATCH", params={"id": f"eq.{fichier['id']}"}, json=modif)[0]
         except HTTPException:
             raise HTTPException(503, "Les options de lien ne sont pas encore activées (liens.sql).")
+        if nouveau_lien:
+            journal(user_id, "partage", fichier["name"], fichier["size"])
     return etat_du_lien(fichier)
 
 
@@ -920,6 +980,7 @@ def delivrer(lien, mot_de_passe):
             return delivrer(lien, mot_de_passe)
     elif "share_downloads" in fichier:
         base("PATCH", params={"id": f"eq.{fichier['id']}"}, json={"share_downloads": (fichier["share_downloads"] or 0) + 1})
+    journal(fichier["owner"], "telechargement", fichier["name"], fichier["size"], "par un utilisateur Tubbish")
     return {"url": adresse_de_telechargement(fichier)}
 
 

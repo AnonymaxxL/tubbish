@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Activité | Tubbish</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="style.css">
+  <meta name="theme-color" content="#101216">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="header">
+    <a class="brand" href="index.html">Tubbish<span>.</span></a>
+    <nav><a href="depot.html">Mon dépôt</a></nav>
+  </header>
+
+  <main class="page">
+    <h1>Activité</h1>
+    <p id="message" class="message" role="status">Chargement…</p>
+    <section id="contenu" hidden>
+      <h2>Espace</h2>
+      <div class="jauge" role="img" id="jauge"><span id="jauge-barre"></span></div>
+      <p id="espace" class="aide"></p>
+
+      <h2>30 derniers jours</h2>
+      <div class="chiffres" id="chiffres"></div>
+
+      <h2>7 derniers jours</h2>
+      <div class="jours" id="jours" role="img"></div>
+      <p class="aide">Envois, téléchargements de tes liens et fichiers reçus, par jour.</p>
+
+      <div id="populaires-bloc" hidden>
+        <h2>Les plus téléchargés</h2>
+        <ul class="liste-simple" id="populaires"></ul>
+      </div>
+
+      <h2>Historique</h2>
+      <p id="historique-vide" class="aide" hidden></p>
+      <ul class="liste-simple" id="historique"></ul>
+      <button id="effacer" class="link-button" type="button" hidden>Effacer l'historique</button>
+      <p class="aide">L'historique est gardé 90 jours. Il ne contient ni le contenu de tes fichiers ni celui de tes textes.</p>
+    </section>
+  </main>
+
+  <footer><nav class="liens" aria-label="Informations légales"><a href="mentions-legales.html">Mentions légales</a><a href="conditions.html">Conditions d'utilisation</a><a href="confidentialite.html">Confidentialité</a></nav></footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+  <script src="config.js"></script>
+  <script src="commun.js"></script>
+  <script src="activite.js"></script>
+</body>
+</html>
