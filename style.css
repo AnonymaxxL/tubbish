@@ -223,3 +223,22 @@ dialog.destination::backdrop { background: rgba(0, 0, 0, 0.7); }
 @media (min-width: 720px) { .chiffres { grid-template-columns: repeat(4, 1fr); } }
 .menu a { display: block; padding: 12px 14px; border-radius: 8px; color: var(--titre); text-decoration: none; }
 .menu a:hover, .menu a:focus-visible { background: var(--fond); }
+
+/* Pages guides (référencement) */
+.guide .fil { font-size: 0.85rem; margin-bottom: 8px; }
+.guide .fil a { text-decoration: underline; }
+.guide .intro { font-size: 1.1rem; margin-bottom: 20px; }
+.guide .etapes { list-style: none; padding: 0; counter-reset: etape; display: grid; gap: 14px; margin: 12px 0 8px; }
+.guide .etapes li { counter-increment: etape; border-left: 2px solid var(--accent); padding-left: 16px; }
+.guide .etapes h3::before { content: counter(etape) ". "; color: var(--accent); }
+.guide .etapes p { margin: 4px 0 0; }
+.guide .faq details { border-bottom: 1px solid var(--ligne); padding: 12px 0; }
+.guide .faq summary { cursor: pointer; font-weight: 600; color: var(--titre); }
+.guide .faq p { margin: 8px 0 0; }
+.guide ul a { text-decoration: underline; }
+.usages ul { list-style: none; padding: 0; margin-top: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.usages a { display: block; height: 100%; padding: 18px; border: 1px solid var(--ligne); border-radius: 12px; background: var(--surface); }
+.usages a:hover { border-color: var(--accent); }
+.usages strong { display: block; color: var(--titre); margin-bottom: 6px; }
+.usages span { font-size: 0.9rem; }
+.guide .button { color: var(--fond); text-decoration: none; }

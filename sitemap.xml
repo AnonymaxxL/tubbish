@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://anonymaxxl.github.io/tubbish/</loc></url>
-  <url><loc>https://anonymaxxl.github.io/tubbish/mentions-legales.html</loc></url>
-  <url><loc>https://anonymaxxl.github.io/tubbish/conditions.html</loc></url>
-  <url><loc>https://anonymaxxl.github.io/tubbish/confidentialite.html</loc></url>
+  <url><loc>https://anonymaxxl.github.io/tubbish/</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://anonymaxxl.github.io/tubbish/envoyer-gros-fichiers.html</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://anonymaxxl.github.io/tubbish/transferer-fichiers-telephone-ordinateur.html</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://anonymaxxl.github.io/tubbish/partager-fichier-par-lien.html</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://anonymaxxl.github.io/tubbish/envoyer-video-a-distance.html</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://anonymaxxl.github.io/tubbish/alternative-xender-a-distance.html</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://anonymaxxl.github.io/tubbish/mentions-legales.html</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://anonymaxxl.github.io/tubbish/conditions.html</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://anonymaxxl.github.io/tubbish/confidentialite.html</loc><lastmod>2026-12-06</lastmod></url>
 </urlset>
