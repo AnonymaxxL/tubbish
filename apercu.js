@@ -8,7 +8,7 @@ const apercuPossible = (mime) => {
 function etiquette(fichier) {
   const point = fichier.name.lastIndexOf(".");
   const ext = point > 0 ? fichier.name.slice(point + 1, point + 5).toUpperCase() : "";
-  return ext || "FICHIER".slice(0, 4);
+  return ext || t("FICHIER").slice(0, 4);
 }
 
 // Adresses des vignettes, demandées une seule fois par version de la liste
@@ -58,7 +58,7 @@ async function ouvrirApercu(fichier) {
     media.href = url;
     media.target = "_blank";
     media.rel = "noopener";
-    media.textContent = "Ouvrir le PDF";
+    media.textContent = t("Ouvrir le PDF");
   }
   if (media.tagName !== "A") media.src = url;
   el("visionneuse-titre").textContent = fichier.name;

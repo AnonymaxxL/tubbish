@@ -8,15 +8,15 @@ function envoyerVersB2(url, fichier, type, progression) {
     requete.open("PUT", url);
     requete.setRequestHeader("Content-Type", type);
     requete.upload.onprogress = (e) => e.lengthComputable && progression(e.loaded / e.total);
-    requete.onload = () => (requete.status >= 200 && requete.status < 300 ? resolve() : reject(new Error("L'envoi a échoué.")));
-    requete.onerror = () => reject(new Error("Connexion interrompue."));
+    requete.onload = () => (requete.status >= 200 && requete.status < 300 ? resolve() : reject(new Error(t("L'envoi a échoué."))));
+    requete.onerror = () => reject(new Error(t("Connexion interrompue.")));
     requete.send(fichier);
   });
 }
 
 async function envoyer(fichier, etat) {
-  if (fichier.size > limite) throw new Error(`Dépasse ${taille(limite)}.`);
-  if (fichier.size === 0) throw new Error("Fichier vide.");
+  if (fichier.size > limite) throw new Error(t("Dépasse {taille}.", { taille: taille(limite) }));
+  if (fichier.size === 0) throw new Error(t("Fichier vide."));
   const type = fichier.type || "application/octet-stream";
   const envoi = await serveur(`/drops/${lien}/uploads`, "POST", {
     name: fichier.name, size: fichier.size, mime: type, sender: el("expediteur").value.trim(),
@@ -29,7 +29,7 @@ async function envoyer(fichier, etat) {
       break;
     } catch (erreur) {
       derniere = erreur;
-      etat.textContent = "Nouvel essai…";
+      etat.textContent = t("Nouvel essai…");
       await new Promise((r) => setTimeout(r, 1500 * essai));
     }
   }
@@ -44,12 +44,12 @@ async function envoyerTout(fichiers) {
     const nom = document.createElement("span");
     nom.textContent = `${fichier.name} · ${taille(fichier.size)}`;
     const etat = document.createElement("strong");
-    etat.textContent = "En attente…";
+    etat.textContent = t("En attente…");
     ligne.append(nom, etat);
     el("envois").prepend(ligne);
     try {
       await envoyer(fichier, etat);
-      etat.textContent = "Envoyé ✓";
+      etat.textContent = t("Envoyé ✓");
       ligne.className = "ok";
     } catch (erreur) {
       etat.textContent = erreur.message;
@@ -67,11 +67,11 @@ async function demarrer() {
     const depot = await serveur(`/drops/${lien}`);
     limite = depot.max_file;
     if (depot.title) el("titre").textContent = depot.title;
-    el("limites").textContent = `${taille(limite)} maximum par fichier.`;
+    el("limites").textContent = t("{taille} maximum par fichier.", { taille: taille(limite) });
     el("message").hidden = true;
     el("contenu").hidden = false;
   } catch (erreur) {
-    el("message").textContent = lien ? erreur.message : "Ce lien n'est pas complet.";
+    el("message").textContent = lien ? erreur.message : t("Ce lien n'est pas complet.");
   }
 }
 

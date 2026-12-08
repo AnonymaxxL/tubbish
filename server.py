@@ -371,6 +371,12 @@ def charger_cles_push():
     return cles_push
 
 
+NOMS_APPAREILS_EN = {
+    "Téléphone Android": "Android phone", "Tablette Android": "Android tablet", "PC Windows": "Windows computer",
+    "Ordinateur Linux": "Linux computer", "Ordinateur Windows": "Windows computer", "Mon appareil": "My device", "Appareil": "Device",
+}
+
+
 def prevenir_de_l_arrivee(fichier):
     """Envoie une notification aux autres appareils concernés (après la réponse au site)."""
     try:
@@ -380,12 +386,22 @@ def prevenir_de_l_arrivee(fichier):
     except Exception:
         logging.exception("Notifications impossibles")
         return
-    de = appareils.get(fichier.get("from_device")) or fichier.get("sender_name") or ("un visiteur" if fichier.get("drop_id") else None)
-    message = jsonlib.dumps({
-        "title": "Tubbish",
-        "body": ("Un texte vient d'arriver" if fichier.get("texte") else f"« {fichier['name']} » vient d'arriver") + (f" de {de}." if de else "."),
-        "url": "depot.html",
-    })
+    de = appareils.get(fichier.get("from_device")) or fichier.get("sender_name")
+    drop = bool(fichier.get("drop_id"))
+
+    def message_pour(langue):
+        quoi = fichier.get("name")
+        qui = de or (("a visitor" if langue == "en" else "un visiteur") if drop else None)
+        if langue == "en" and qui in NOMS_APPAREILS_EN:
+            qui = NOMS_APPAREILS_EN[qui]
+        if langue == "en":
+            texte = "A text just arrived" if fichier.get("texte") else f"\u201c{quoi}\u201d just arrived"
+            texte += f" from {qui}." if qui else "."
+        else:
+            texte = "Un texte vient d'arriver" if fichier.get("texte") else f"« {quoi} » vient d'arriver"
+            texte += f" de {qui}." if qui else "."
+        return jsonlib.dumps({"title": "Tubbish", "body": texte, "url": "depot.html"})
+
     vapid = Vapid01.from_pem(cles["private"].encode())
     for abonnement in abonnements:
         appareil = abonnement.get("device")
@@ -396,7 +412,7 @@ def prevenir_de_l_arrivee(fichier):
         try:
             webpush(
                 subscription_info={"endpoint": abonnement["endpoint"], "keys": {"p256dh": abonnement["p256dh"], "auth": abonnement["auth"]}},
-                data=message, vapid_private_key=vapid, vapid_claims={"sub": CONTACT_PUSH}, ttl=3600,
+                data=message_pour(abonnement.get("lang") or "fr"), vapid_private_key=vapid, vapid_claims={"sub": CONTACT_PUSH}, ttl=3600,
             )
         except WebPushException as erreur:
             statut = getattr(erreur.response, "status_code", None)
@@ -646,6 +662,7 @@ class Abonnement(BaseModel):
     endpoint: str = Field(min_length=10, max_length=2000)
     p256dh: str = Field(min_length=10, max_length=200)
     auth: str = Field(min_length=5, max_length=100)
+    lang: str = Field(default="fr", max_length=5)
 
 
 class Desabonnement(BaseModel):
@@ -662,10 +679,15 @@ def abonner(abonnement: Abonnement, user_id: str = Depends(utilisateur)):
     if str(abonnement.device_id) not in {a["id"] for a in mes_appareils(user_id)}:
         raise HTTPException(404, "Appareil introuvable.")
     base("DELETE", params={"endpoint": f"eq.{abonnement.endpoint}"}, table="push_subscriptions")
-    base("POST", json={
+    ligne = {
         "owner": user_id, "device": str(abonnement.device_id), "endpoint": abonnement.endpoint,
         "p256dh": abonnement.p256dh, "auth": abonnement.auth,
-    }, table="push_subscriptions")
+    }
+    try:
+        base("POST", json={**ligne, "lang": "en" if abonnement.lang.startswith("en") else "fr"}, table="push_subscriptions")
+    except HTTPException:
+        # langue.sql pas encore lancé : on enregistre sans la langue
+        base("POST", json=ligne, table="push_subscriptions")
     return {"ok": True}
 
 

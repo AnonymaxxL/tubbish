@@ -12,7 +12,7 @@ function versOctets(base64url) {
 }
 
 // Abonne cet appareil (si besoin) et le fait connaître au serveur. Suppose l'autorisation accordée.
-async function abonnerAppareil() {
+async function abonnerAppareil(codeLangue = langue) {
   const reg = await navigator.serviceWorker.ready;
   let abonnement = await reg.pushManager.getSubscription();
   if (!abonnement) {
@@ -22,6 +22,7 @@ async function abonnerAppareil() {
   const infos = abonnement.toJSON();
   await serveur("/push/subscribe", "POST", {
     device_id: appareils.moi,
+    lang: codeLangue,
     endpoint: infos.endpoint,
     p256dh: infos.keys.p256dh,
     auth: infos.keys.auth,
@@ -32,13 +33,13 @@ async function abonnerAppareil() {
 async function activerNotifications() {
   try {
     if ((await Notification.requestPermission()) !== "granted") {
-      if (Notification.permission === "denied") afficher("Notifications refusées. Tu peux les autoriser dans les réglages du site.");
+      if (Notification.permission === "denied") afficher(t("Notifications refusées. Tu peux les autoriser dans les réglages du site."));
       return;
     }
     await abonnerAppareil();
-    afficher("Notifications activées. Tu seras prévenu quand un fichier arrive.");
+    afficher(t("Notifications activées. Tu seras prévenu quand un fichier arrive."));
   } catch (erreur) {
-    afficher(erreur.message?.includes("pas encore prêtes") ? erreur.message : "Impossible d'activer les notifications sur cet appareil.");
+    afficher(/pas encore prêtes|not (yet )?ready/i.test(erreur.message || "") ? erreur.message : t("Impossible d'activer les notifications sur cet appareil."));
   }
 }
 
@@ -63,11 +64,17 @@ async function initialiserNotifications() {
       if (++essais < 6) setTimeout(proposer, 5000);
       return;
     }
-    afficher("Veux-tu être prévenu quand un fichier arrive sur cet appareil ?", {
+    afficher(t("Veux-tu être prévenu quand un fichier arrive sur cet appareil ?"), {
       duree: 20000,
-      actions: [{ texte: "Activer", fait: activerNotifications }, { texte: "Plus tard", fait: plusTard }],
+      actions: [{ texte: t("Activer"), fait: activerNotifications }, { texte: t("Plus tard"), fait: plusTard }],
       quandFerme: plusTard,
     });
   };
   setTimeout(proposer, 4000);
+}
+
+// Quand la langue change, le serveur doit écrire les notifications dans la nouvelle langue
+function prevenirDuChangementDeLangue(code) {
+  if (!notificationsPossibles() || Notification.permission !== "granted" || !appareils.moi) return Promise.resolve();
+  return abonnerAppareil(code);
 }

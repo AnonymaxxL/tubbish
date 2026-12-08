@@ -10,7 +10,7 @@ document.getElementById("voir").addEventListener("change", (event) => {
 
 async function verifier() {
   if (!client) {
-    message.textContent = "Le service ne répond pas. Recharge la page.";
+    message.textContent = t("Le service ne répond pas. Recharge la page.");
     return;
   }
   // Le lien de l'e-mail pointe vers ce site : on valide le jeton ici
@@ -22,9 +22,9 @@ async function verifier() {
   const { data } = await client.auth.getSession();
   if (data.session) {
     formulaire.hidden = false;
-    message.textContent = `Compte : ${data.session.user.email}`;
+    message.textContent = t("Compte : {email}", { email: data.session.user.email });
   } else {
-    message.textContent = "Ce lien n'est plus valable.";
+    message.textContent = t("Ce lien n'est plus valable.");
     document.getElementById("expire").hidden = false;
   }
 }
@@ -32,16 +32,16 @@ async function verifier() {
 formulaire.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (password.value !== confirm.value) {
-    message.textContent = "Les deux mots de passe sont différents.";
+    message.textContent = t("Les deux mots de passe sont différents.");
     return;
   }
   bouton.disabled = true;
   const { error } = await client.auth.updateUser({ password: password.value });
   bouton.disabled = false;
   if (!error) location.assign("depot.html");
-  else if (error.code === "same_password") message.textContent = "Choisis un mot de passe différent de l'ancien.";
-  else if (error.code === "weak_password") message.textContent = "Choisis un mot de passe plus solide.";
-  else message.textContent = "Le mot de passe n'a pas pu être changé. Demande un nouveau lien.";
+  else if (error.code === "same_password") message.textContent = t("Choisis un mot de passe différent de l'ancien.");
+  else if (error.code === "weak_password") message.textContent = t("Choisis un mot de passe plus solide.");
+  else message.textContent = t("Le mot de passe n'a pas pu être changé. Demande un nouveau lien.");
 });
 
 verifier();

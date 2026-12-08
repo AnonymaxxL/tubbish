@@ -60,7 +60,7 @@ function dessinerFiltres() {
     return b;
   };
   el("filtres").replaceChildren(
-    ...TYPES.filter(([id]) => id !== "textes" || textes.liste.length).map(([id, nom]) => puce(nom, id)),
+    ...TYPES.filter(([id]) => id !== "textes" || textes.liste.length).map(([id, nom]) => puce(t(nom), id)),
     ...dossiers.liste.map((d) => puce(d.name, d.id)),
   );
 
@@ -73,10 +73,10 @@ function dessinerFiltres() {
   contexte.className = "contexte";
   if (ouvert) {
     const nom = document.createElement("strong");
-    nom.textContent = `Dossier « ${ouvert.name} »`;
-    contexte.append(nom, lien("Renommer", () => renommerDossier(ouvert)), lien("Supprimer", () => supprimerDossier(ouvert)));
+    nom.textContent = t("Dossier « {nom} »", { nom: ouvert.name });
+    contexte.append(nom, lien(t("Renommer"), () => renommerDossier(ouvert)), lien(t("Supprimer"), () => supprimerDossier(ouvert)));
   }
-  actions.replaceChildren(contexte, lien("Créer un dossier", async () => {
+  actions.replaceChildren(contexte, lien(t("Créer un dossier"), async () => {
     const dossier = await creerDossier();
     if (dossier) choisirFiltre(dossier.id);
   }));
@@ -100,15 +100,15 @@ function afficherOutils(total, affiches) {
   message.hidden = total === 0 || affiches > 0;
   if (!message.hidden) {
     message.textContent = vue.recherche.trim()
-      ? "Rien ne correspond à ta recherche."
+      ? t("Rien ne correspond à ta recherche.")
       : dossierOuvert()
-        ? "Ce dossier est vide. Utilise « Déplacer » sur un fichier pour le ranger ici."
-        : "Aucun fichier de ce type.";
+        ? t("Ce dossier est vide. Utilise « Déplacer » sur un fichier pour le ranger ici.")
+        : t("Aucun fichier de ce type.");
   }
 }
 
 async function creerDossier() {
-  const nom = (prompt("Nom du nouveau dossier :") || "").trim().slice(0, 40);
+  const nom = (prompt(t("Nom du nouveau dossier :")) || "").trim().slice(0, 40);
   if (!nom) return null;
   try {
     const dossier = await serveur("/folders", "POST", { name: nom });
@@ -121,7 +121,7 @@ async function creerDossier() {
 }
 
 async function renommerDossier(dossier) {
-  const nom = (prompt("Nouveau nom du dossier :", dossier.name) || "").trim().slice(0, 40);
+  const nom = (prompt(t("Nouveau nom du dossier :"), dossier.name) || "").trim().slice(0, 40);
   if (!nom || nom === dossier.name) return;
   try {
     await serveur(`/folders/${dossier.id}/rename`, "POST", { name: nom });
@@ -132,13 +132,13 @@ async function renommerDossier(dossier) {
 }
 
 async function supprimerDossier(dossier) {
-  if (!confirm(`Supprimer le dossier « ${dossier.name} » ? Ses fichiers sont conservés.`)) return;
+  if (!confirm(t("Supprimer le dossier « {nom} » ? Ses fichiers sont conservés.", { nom: dossier.name }))) return;
   try {
     await serveur(`/folders/${dossier.id}`, "DELETE");
     vue.filtre = "tout";
     await chargerDossiers();
     await lister();
-    afficher("Dossier supprimé. Ses fichiers sont toujours là.");
+    afficher(t("Dossier supprimé. Ses fichiers sont toujours là."));
   } catch (erreur) {
     afficher(erreur.message);
   }
@@ -166,7 +166,7 @@ function deplacerFichier(fichier) {
       l.append(e);
       return l;
     };
-    choix.replaceChildren(ligne("", "Aucun dossier"), ...dossiers.liste.map((d) => ligne(d.id, d.name)));
+    choix.replaceChildren(ligne("", t("Aucun dossier")), ...dossiers.liste.map((d) => ligne(d.id, d.name)));
   };
   afficherChoix();
 
@@ -182,7 +182,7 @@ function deplacerFichier(fichier) {
       await serveur(`/files/${fichier.id}/folder`, "POST", { folder_id: coche || null });
       await lister();
       const dossier = dossiers.liste.find((d) => d.id === coche);
-      afficher(dossier ? `Rangé dans « ${dossier.name} ».` : "Retiré du dossier.");
+      afficher(dossier ? t("Rangé dans « {nom} ».", { nom: dossier.name }) : t("Retiré du dossier."));
     } catch (erreur) {
       afficher(erreur.message);
     }

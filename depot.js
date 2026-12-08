@@ -21,10 +21,9 @@ function annoncerArrivees(fichiers) {
   dejaVus = ids;
   if (!nouveaux.length) return;
   const de = nouveaux[0].sender_name || nomAppareil(nouveaux[0].from_device);
-  if (nouveaux.length === 1 && nouveaux[0].kind === "texte") return afficher(`Un texte vient d'arriver${de ? ` de ${de}` : ""}.`);
-  afficher(nouveaux.length > 1
-    ? `${nouveaux.length} nouveaux éléments sont arrivés${de ? ` de ${de}` : ""}.`
-    : `« ${nouveaux[0].name} » vient d'arriver${de ? ` de ${de}` : ""}.`);
+  if (nouveaux.length === 1 && nouveaux[0].kind === "texte") return afficher(de ? t("Un texte vient d'arriver de {de}.", { de }) : t("Un texte vient d'arriver."));
+  if (nouveaux.length > 1) afficher(de ? t("{n} nouveaux éléments sont arrivés de {de}.", { n: nouveaux.length, de }) : t("{n} nouveaux éléments sont arrivés.", { n: nouveaux.length }));
+  else afficher(de ? t("« {nom} » vient d'arriver de {de}.", { nom: nouveaux[0].name, de }) : t("« {nom} » vient d'arriver.", { nom: nouveaux[0].name }));
 }
 
 async function lireFichiers() {
@@ -43,7 +42,7 @@ async function lireFichiers() {
 
 async function lister() {
   const [{ data, error }] = await Promise.all([lireFichiers(), lireTextes()]);
-  if (error) return afficher("Impossible de lire ton dépôt. Recharge la page.");
+  if (error) return afficher(t("Impossible de lire ton dépôt. Recharge la page."));
   el("texte-ouvrir").hidden = !textes.actif;
 
   // Rien n'a changé : on ne redessine pas (évite de recharger les vignettes)
@@ -80,19 +79,19 @@ function dessiner() {
     tete.className = "ligne-fichier";
     textes.className = "texte-fichier";
     nom.textContent = fichier.name;
-    infos.textContent = `${taille(fichier.size)} · expire dans ${jours} jour${jours > 1 ? "s" : ""} au plus`;
+    infos.textContent = t("{taille} · expire dans {n} jour au plus|{taille} · expire dans {n} jours au plus", { taille: taille(fichier.size), n: jours });
     textes.append(nom, infos);
 
     if (fichier.drop_id || fichier.sender_name) {
       const badge = document.createElement("span");
       badge.className = "badge";
-      badge.textContent = `Reçu de ${fichier.sender_name || "un visiteur"}`;
+      badge.textContent = t("Reçu de {de}", { de: fichier.sender_name || t("un visiteur") });
       textes.append(badge);
     } else if (fichier.to_device) {
       const de = nomAppareil(fichier.from_device);
       const badge = document.createElement("span");
       badge.className = "badge";
-      badge.textContent = fichier.from_device === appareils.moi || !de ? "Seulement sur cet appareil" : `Reçu de ${de}`;
+      badge.textContent = fichier.from_device === appareils.moi || !de ? t("Seulement sur cet appareil") : t("Reçu de {de}", { de });
       textes.append(badge);
     }
 
@@ -104,25 +103,25 @@ function dessiner() {
       vignette.type = "button";
       vignette.dataset.fichier = fichier.id;
       vignette.dataset.mime = fichier.mime;
-      vignette.setAttribute("aria-label", `Aperçu de ${fichier.name}`);
+      vignette.setAttribute("aria-label", t("Aperçu de {nom}", { nom: fichier.name }));
       vignette.addEventListener("click", () => ouvrirApercu(fichier).catch((erreur) => afficher(erreur.message)));
     }
     tete.append(vignette, textes);
 
     actions.className = "actions";
     actions.append(
-      ...(peutVoir ? [bouton("Aperçu", () => ouvrirApercu(fichier))] : []),
-      bouton("Télécharger", async () => {
+      ...(peutVoir ? [bouton(t("Aperçu"), () => ouvrirApercu(fichier))] : []),
+      bouton(t("Télécharger"), async () => {
         const { url } = await serveur(`/files/${fichier.id}/download`);
         afficher("");
         location.assign(url);
       }),
-      bouton(fichier.share_token ? "Options du lien" : "Partager", () => ouvrirPartage(fichier)),
-      ...(dossiers.actif ? [bouton("Déplacer", () => deplacerFichier(fichier))] : []),
-      bouton("Supprimer", async () => {
-        if (!confirm(`Supprimer « ${fichier.name} » ?`)) return;
+      bouton(fichier.share_token ? t("Options du lien") : t("Partager"), () => ouvrirPartage(fichier)),
+      ...(dossiers.actif ? [bouton(t("Déplacer"), () => deplacerFichier(fichier))] : []),
+      bouton(t("Supprimer"), async () => {
+        if (!confirm(t("Supprimer « {nom} » ?", { nom: fichier.name }))) return;
         await serveur(`/files/${fichier.id}`, "DELETE");
-        afficher("Fichier supprimé.");
+        afficher(t("Fichier supprimé."));
         await lister();
       }),
     );
@@ -170,7 +169,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function attendreRetour() {
   const pret = () => navigator.onLine && !document.hidden;
   if (pret()) return Promise.resolve();
-  afficherEtat("Envoi en pause. Il reprend dès que tu reviens sur Tubbish avec une connexion.");
+  afficherEtat(t("Envoi en pause. Il reprend dès que tu reviens sur Tubbish avec une connexion."));
   return new Promise((resolve) => {
     const verifier = () => {
       if (!pret()) return;
@@ -191,7 +190,7 @@ async function avecReprises(action, essais = 5) {
       return await action(tentative);
     } catch (erreur) {
       const interrompu = document.hidden || !navigator.onLine;
-      if (!interrompu && ++echecs >= essais) throw new Error("L'envoi a échoué. Vérifie ta connexion et réessaie.");
+      if (!interrompu && ++echecs >= essais) throw new Error(t("L'envoi a échoué. Vérifie ta connexion et réessaie."));
       await attendreRetour();
       if (!interrompu) await pause(Math.min(1000 * 2 ** echecs, 15000));
     }
@@ -201,7 +200,7 @@ async function avecReprises(action, essais = 5) {
 function montrerProgression(envoyes, total) {
   const pourcent = Math.min(100, Math.round((envoyes / total) * 100));
   el("progression").value = pourcent;
-  afficherEtat(`Envoi : ${pourcent} %. Garde cette page ouverte.`);
+  afficherEtat(t("Envoi : {pourcent} %. Garde cette page ouverte.", { pourcent }));
 }
 
 // Un fichier d'un seul bloc
@@ -252,7 +251,7 @@ async function reprendreEnvois() {
   for (const [id, infos] of Object.entries(envois)) {
     try {
       await serveur(`/files/${id}/complete`, "POST");
-      afficher(`« ${infos.nom} » est envoyé.`);
+      afficher(t("« {nom} » est envoyé.", { nom: infos.nom }));
     } catch {
       await serveur(`/files/${id}`, "DELETE").catch(() => {});
     }
@@ -267,15 +266,15 @@ async function reprendreEnvois() {
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !el("fichier").disabled) lister(); });
 
 async function envoyer(fichier) {
-  if (!fichier.size) throw new Error("Ce fichier est vide.");
-  if (fichier.size > 2 * GO) throw new Error("Ce fichier dépasse 2 Go.");
+  if (!fichier.size) throw new Error(t("Ce fichier est vide."));
+  if (fichier.size > 2 * GO) throw new Error(t("Ce fichier dépasse 2 Go."));
   if (fichier.type.startsWith("video/")) {
     const secondes = await duree(fichier);
     if (secondes !== null && (secondes < 15 || secondes > 30 * 60)) {
-      throw new Error("La vidéo doit durer entre 15 secondes et 30 minutes.");
+      throw new Error(t("La vidéo doit durer entre 15 secondes et 30 minutes."));
     }
   }
-  afficherEtat("Préparation de l'envoi…");
+  afficherEtat(t("Préparation de l'envoi…"));
   const corps = { name: fichier.name.slice(-255), size: fichier.size, mime: fichier.type };
   if (appareils.actif) {
     corps.from_device = appareils.moi;
@@ -299,9 +298,9 @@ async function envoyer(fichier) {
     relacherEcran();
   }
   const pour = corps.to_device && nomAppareil(corps.to_device);
-  if (!corps.to_device) afficher(dossier ? `Fichier envoyé dans « ${dossier.name} ».` : "Fichier envoyé.");
-  else if (corps.to_device === appareils.moi) afficher("Fichier envoyé sur cet appareil. Il n'apparaîtra pas sur tes autres appareils.");
-  else afficher(`Fichier envoyé vers « ${pour} ». Il apparaît là-bas, pas ici.`);
+  if (!corps.to_device) afficher(dossier ? t("Fichier envoyé dans « {nom} ».", { nom: dossier.name }) : t("Fichier envoyé."));
+  else if (corps.to_device === appareils.moi) afficher(t("Fichier envoyé sur cet appareil. Il n'apparaîtra pas sur tes autres appareils."));
+  else afficher(t("Fichier envoyé vers « {pour} ». Il apparaît là-bas, pas ici.", { pour }));
   await lister();
 }
 
@@ -317,8 +316,8 @@ async function lancer(fichiers) {
   const champ = el("fichier");
   champ.disabled = el("envoyer").disabled = true;
   for (const fichier of fichiers) {
-    afficherEtat(`Fichier choisi : ${fichier.name} (${taille(fichier.size)}). Vérification…`);
-    try { await envoyer(fichier); } catch (erreur) { afficher(fichiers.length > 1 ? `${fichier.name} : ${erreur.message}` : erreur.message); }
+    afficherEtat(t("Fichier choisi : {nom} ({taille}). Vérification…", { nom: fichier.name, taille: taille(fichier.size) }));
+    try { await envoyer(fichier); } catch (erreur) { afficher(fichiers.length > 1 ? t("{nom} : {erreur}", { nom: fichier.name, erreur: erreur.message }) : erreur.message); }
   }
   el("progression").hidden = true;
   champ.value = "";
@@ -330,7 +329,7 @@ el("fichier").addEventListener("change", (event) => {
   sessionStorage.removeItem(CHOIX);
   const fichiers = [...event.target.files];
   if (!fichiers.length) {
-    afficher("Aucun fichier reçu. Réessaie, ou choisis-le depuis ta galerie.");
+    afficher(t("Aucun fichier reçu. Réessaie, ou choisis-le depuis ta galerie."));
     return;
   }
   lancer(fichiers);
@@ -348,7 +347,7 @@ async function envoyerPartages() {
 // 5. Cette page est réservée aux personnes connectées
 async function ouvrirDepot() {
   if (!client) {
-    el("chargement").textContent = "Le service ne répond pas. Vérifie ta connexion et recharge la page.";
+    el("chargement").textContent = t("Le service ne répond pas. Vérifie ta connexion et recharge la page.");
     return;
   }
   const { data } = await client.auth.getSession();
@@ -364,12 +363,12 @@ async function ouvrirDepot() {
   await envoyerPartages();
   if (sessionStorage.getItem(CHOIX)) {
     sessionStorage.removeItem(CHOIX);
-    afficher("La page s'est rechargée pendant le choix du fichier, il n'a pas été reçu. Prends d'abord la photo avec l'appareil photo, puis choisis-la dans la galerie.");
+    afficher(t("La page s'est rechargée pendant le choix du fichier, il n'a pas été reçu. Prends d'abord la photo avec l'appareil photo, puis choisis-la dans la galerie."));
   }
 }
 
 // Une panne imprévue s'affiche au lieu de rester invisible
-const panne = () => afficher("Un problème est survenu. Envoie une capture de cet écran à l'adresse de contact.");
+const panne = () => afficher(t("Un problème est survenu. Envoie une capture de cet écran à l'adresse de contact."));
 window.addEventListener("error", panne);
 window.addEventListener("unhandledrejection", panne);
 

@@ -1,10 +1,12 @@
 // Appareils de ton compte : chaque téléphone ou ordinateur a un nom,
 // et on peut envoyer un fichier directement vers l'un d'eux.
 const appareils = { actif: false, liste: [], moi: null };
-const nomAppareil = (id) => appareils.liste.find((a) => a.id === id)?.name || null;
+const nomAffiche = (nom) => traduireTexte(nom);
+const nomAppareil = (id) => nomAffiche(appareils.liste.find((a) => a.id === id)?.name || "") || null;
 
 // Noms génériques : seuls ceux-là sont remplacés automatiquement, jamais un nom choisi par la personne
-const NOMS_GENERIQUES = ["iPhone", "iPad", "Téléphone Android", "Tablette Android", "Ordinateur Windows", "Mac", "Ordinateur Linux", "Mon appareil", "Appareil"];
+const NOMS_GENERIQUES = ["iPhone", "iPad", "Téléphone Android", "Tablette Android", "Ordinateur Windows", "Mac", "Ordinateur Linux", "Mon appareil", "Appareil",
+  "Android phone", "Android tablet", "Windows computer", "Linux computer", "My device", "Device"];
 
 // Marque d'après le code du modèle (donné par Chrome sur Android)
 const MARQUES = [
@@ -101,23 +103,23 @@ function afficherAppareils() {
     b.className = "link-button";
     return b;
   };
-  const renommer = (appareil) => petit("Renommer", async () => {
-    const nouveau = (prompt("Nom de cet appareil :", appareil.name) || "").trim().slice(0, 40);
+  const renommer = (appareil) => petit(t("Renommer"), async () => {
+    const nouveau = (prompt(t("Nom de cet appareil :"), appareil.name) || "").trim().slice(0, 40);
     if (!nouveau || nouveau === appareil.name) return;
     await serveur("/devices", "POST", { id: appareil.id, name: nouveau });
     await chargerAppareils();
     await lister();
   });
 
-  ligne(radio("", "Tous mes appareils (mon dépôt)"));
+  ligne(radio("", t("Tous mes appareils (mon dépôt)")));
   const moi = appareils.liste.find((a) => a.id === appareils.moi);
-  if (moi) ligne(radio(moi.id, `Seulement cet appareil : ${moi.name}`), renommer(moi));
+  if (moi) ligne(radio(moi.id, t("Seulement cet appareil : {nom}", { nom: nomAffiche(moi.name) })), renommer(moi));
   for (const appareil of appareils.liste.filter((a) => a.id !== appareils.moi)) {
     ligne(
-      radio(appareil.id, `Seulement ${appareil.name}`),
+      radio(appareil.id, t("Seulement {nom}", { nom: nomAffiche(appareil.name) })),
       renommer(appareil),
-      petit("Retirer", async () => {
-        if (!confirm(`Retirer « ${appareil.name} » de tes appareils ?`)) return;
+      petit(t("Retirer"), async () => {
+        if (!confirm(t("Retirer « {nom} » de tes appareils ?", { nom: nomAffiche(appareil.name) }))) return;
         await serveur(`/devices/${appareil.id}`, "DELETE");
         await chargerAppareils();
         await lister();

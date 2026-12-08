@@ -20,23 +20,23 @@ async function ouvrirDepot() {
   el("depot-actif-bloc").hidden = !existe;
   el("depot-actif").checked = existe ? etat.active : true;
   el("depot-titre").value = existe ? etat.title : "";
-  remplir(el("depot-taille"), TAILLES_DEPOT, String(existe ? etat.max_file_mb : 100),
-    existe && !TAILLES_DEPOT.some(([v]) => v === String(etat.max_file_mb)) ? [String(etat.max_file_mb), `${etat.max_file_mb} Mo`] : null);
+  remplirChoix(el("depot-taille"), TAILLES_DEPOT, String(existe ? etat.max_file_mb : 100),
+    existe && !TAILLES_DEPOT.some(([v]) => v === String(etat.max_file_mb)) ? [String(etat.max_file_mb), t("{n} Mo", { n: etat.max_file_mb })] : null);
   const fin = existe && etat.expires_at && new Date(etat.expires_at) > new Date() ? etat.expires_at : null;
-  remplir(el("depot-duree"), DUREES_DEPOT, fin ? "garder" : "",
-    fin ? ["garder", `Expire le ${new Date(fin).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`] : null);
+  remplirChoix(el("depot-duree"), DUREES_DEPOT, fin ? "garder" : "",
+    fin ? ["garder", t("Expire le {date}", { date: new Date(fin).toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) })] : null);
   el("depot-recus").textContent = existe
-    ? (etat.received ? `${etat.received} fichier${etat.received > 1 ? "s" : ""} reçu${etat.received > 1 ? "s" : ""} encore présent${etat.received > 1 ? "s" : ""}.` : "Aucun fichier reçu pour l'instant.")
+    ? (etat.received ? t("{n} fichier reçu encore présent.|{n} fichiers reçus encore présents.", { n: etat.received }) : t("Aucun fichier reçu pour l'instant."))
     : "";
   el("depot-nouveau").hidden = !existe;
-  el("depot-nouveau").textContent = "Créer un nouveau lien";
+  el("depot-nouveau").textContent = t("Créer un nouveau lien");
   el("depot-nouveau").onclick = () => {
     nouveau = !nouveau;
-    el("depot-nouveau").textContent = nouveau ? "Garder le lien actuel" : "Créer un nouveau lien";
+    el("depot-nouveau").textContent = nouveau ? t("Garder le lien actuel") : t("Créer un nouveau lien");
     el("depot-nouveau-aide").hidden = !nouveau;
   };
   el("depot-nouveau-aide").hidden = true;
-  el("depot-ok").textContent = existe ? "Enregistrer et copier le lien" : "Activer et copier le lien";
+  el("depot-ok").textContent = existe ? t("Enregistrer et copier le lien") : t("Activer et copier le lien");
   el("depot-copier").onclick = () => copierLien(el("depot-adresse").value);
   el("depot-fermer").onclick = () => fenetre.close();
   el("depot-ok").onclick = async () => {
@@ -53,7 +53,7 @@ async function ouvrirDepot() {
       const sauve = await serveur("/drop", "POST", corps);
       fenetre.close();
       if (sauve.active) await copierLien(adresseDuDepot(sauve.token));
-      else afficher("Le dépôt est désactivé : plus personne ne peut t'envoyer de fichier.");
+      else afficher(t("Le dépôt est désactivé : plus personne ne peut t'envoyer de fichier."));
     } catch (erreur) {
       afficher(erreur.message);
     }

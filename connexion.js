@@ -15,8 +15,8 @@ const suite = retour === "depot.html" ? "" : `lien=${lien}`;
 
 // 1. La même page sert à la connexion et à l'inscription
 if (inscription) {
-  document.title = "Créer un compte | Tubbish";
-  document.getElementById("titre").textContent = bouton.textContent = "Créer un compte";
+  document.title = t("Créer un compte | Tubbish");
+  document.getElementById("titre").textContent = bouton.textContent = t("Créer un compte");
   document.getElementById("confirmation").hidden = false;
   confirm.disabled = false;
   confirm.required = true;
@@ -24,9 +24,9 @@ if (inscription) {
   document.getElementById("accord").hidden = false;
   password.minLength = 8;
   password.autocomplete = "new-password";
-  document.getElementById("question").textContent = "Déjà un compte ?";
+  document.getElementById("question").textContent = t("Déjà un compte ?");
   const bascule = document.getElementById("lien-mode");
-  bascule.textContent = "Se connecter";
+  bascule.textContent = t("Se connecter");
 }
 
 const autreMode = [inscription ? "" : "mode=inscription", suite].filter(Boolean).join("&");
@@ -43,7 +43,7 @@ const ERREURS = {
   over_request_rate_limit: "Trop de tentatives. Patiente quelques minutes.",
   signup_disabled: "Les inscriptions sont fermées pour le moment.",
 };
-const afficher = (texte) => { message.textContent = texte; };
+const afficher = (texte) => { message.textContent = t(texte); };
 
 // 3. Déjà connecté : on va directement au dépôt
 if (!client) {
@@ -91,7 +91,7 @@ function surveillerConfirmation(identifiants) {
 function attendreConfirmation(destinataire, motDePasse) {
   adresse = destinataire;
   if (motDePasse) surveillerConfirmation({ email: destinataire, password: motDePasse });
-  document.title = "Consulte ta boîte mail | Tubbish";
+  document.title = t("Consulte ta boîte mail | Tubbish");
   document.getElementById("destinataire").textContent = adresse;
   document.getElementById("retour-connexion").href = `connexion.html${suite && `?${suite}`}`;
   document.getElementById("saisie").hidden = true;
@@ -102,12 +102,12 @@ function attendreConfirmation(destinataire, motDePasse) {
 renvoyer.addEventListener("click", async () => {
   const info = ecran.querySelector(".message");
   renvoyer.disabled = true;
-  info.textContent = "Un instant…";
+  info.textContent = t("Un instant…");
   const { error } = await client.auth.resend({ type: "signup", email: adresse, options: { emailRedirectTo: redirection } });
   renvoyer.disabled = false;
   info.textContent = error
-    ? ERREURS[error.code] || "L'e-mail n'a pas pu être envoyé. Réessaie plus tard."
-    : "C'est renvoyé. Patiente un instant.";
+    ? t(ERREURS[error.code] || "L'e-mail n'a pas pu être envoyé. Réessaie plus tard.")
+    : t("C'est renvoyé. Patiente un instant.");
 });
 
 // 5. Envoi du formulaire

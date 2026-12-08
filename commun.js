@@ -65,7 +65,7 @@ function afficher(texte, { attente = false, actions = [], quandFerme = null, dur
   const fermer = document.createElement("button");
   fermer.type = "button";
   fermer.textContent = "×";
-  fermer.setAttribute("aria-label", "Fermer");
+  fermer.setAttribute("aria-label", t("Fermer"));
   const boutons = actions.map(({ texte: libelle, fait }) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -96,7 +96,7 @@ async function serveur(chemin, method = "GET", corps) {
 
   // Le serveur gratuit s'endort : on prévient si la réponse tarde
   let reveil = false;
-  const attente = setTimeout(() => { reveil = true; afficherEtat("Le serveur se réveille, patiente environ une minute…"); }, 4000);
+  const attente = setTimeout(() => { reveil = true; afficherEtat(t("Le serveur se réveille, patiente environ une minute…")); }, 4000);
   let reponse;
   try {
     reponse = await fetch(API_URL + chemin, {
@@ -105,21 +105,21 @@ async function serveur(chemin, method = "GET", corps) {
       body: corps && JSON.stringify(corps),
     });
   } catch {
-    throw new Error("Le serveur ne répond pas. Réessaie dans un instant.");
+    throw new Error(t("Le serveur ne répond pas. Réessaie dans un instant."));
   } finally {
     clearTimeout(attente);
     if (reveil) afficherEtat("");
   }
   const resultat = await reponse.json().catch(() => ({}));
   if (!reponse.ok) {
-    throw new Error(typeof resultat.detail === "string" ? resultat.detail : "Une erreur est survenue.");
+    throw new Error(typeof resultat.detail === "string" ? traduireTexte(resultat.detail) : t("Une erreur est survenue."));
   }
   return resultat;
 }
 
 function taille(octets) {
-  if (octets >= GO) return `${(octets / GO).toFixed(1).replace(".", ",")} Go`;
-  if (octets >= 1024 ** 2) return `${Math.round(octets / 1024 ** 2)} Mo`;
-  return `${Math.max(1, Math.round(octets / 1024))} Ko`;
+  if (octets >= GO) return t("{n} Go", { n: (octets / GO).toFixed(1).replace(".", langue === "fr" ? "," : ".") });
+  if (octets >= 1024 ** 2) return t("{n} Mo", { n: Math.round(octets / 1024 ** 2) });
+  return t("{n} Ko", { n: Math.max(1, Math.round(octets / 1024)) });
 }
 

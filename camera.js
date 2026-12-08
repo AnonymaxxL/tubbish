@@ -35,7 +35,7 @@
       flux = await navigator.mediaDevices.getUserMedia({ video: reglages, audio: true });
     } catch {
       try { flux = await navigator.mediaDevices.getUserMedia({ video: reglages }); }
-      catch { info.textContent = "Impossible d'ouvrir la caméra. Autorise-la dans les réglages du navigateur."; return false; }
+      catch { info.textContent = t("Impossible d'ouvrir la caméra. Autorise-la dans les réglages du navigateur."); return false; }
     }
     apercu.srcObject = flux;
     modeVideo.disabled = !window.MediaRecorder;
@@ -72,8 +72,8 @@
     modePhoto.setAttribute("aria-pressed", String(mode === "photo"));
     modeVideo.setAttribute("aria-pressed", String(mode === "video"));
     declencheur.disabled = false;
-    declencheur.textContent = mode === "photo" ? "Prendre la photo" : "Démarrer";
-    info.textContent = mode === "video" ? `Minimum ${MIN} secondes, maximum 30 minutes.` : "";
+    declencheur.textContent = mode === "photo" ? t("Prendre la photo") : t("Démarrer");
+    info.textContent = mode === "video" ? t("Minimum {min} secondes, maximum 30 minutes.", { min: MIN }) : "";
   }
 
   function fermer() {
@@ -97,7 +97,7 @@
     toile.height = apercu.videoHeight;
     toile.getContext("2d").drawImage(apercu, 0, 0);
     toile.toBlob((blob) => {
-      if (!blob) { info.textContent = "La photo n'a pas pu être prise. Réessaie."; return; }
+      if (!blob) { info.textContent = t("La photo n'a pas pu être prise. Réessaie."); return; }
       envoyerFichier(new File([blob], nom("jpg"), { type: "image/jpeg" }));
     }, "image/jpeg", 0.92);
   }
@@ -121,11 +121,11 @@
       enregistreur.stop();
       return;
     }
-    if (!flux || !window.MediaRecorder) { info.textContent = "Ce navigateur ne sait pas filmer ici. Utilise la photo ou la galerie."; return; }
+    if (!flux || !window.MediaRecorder) { info.textContent = t("Ce navigateur ne sait pas filmer ici. Utilise la photo ou la galerie."); return; }
     morceaux = [];
     octets = 0;
     try { enregistreur = new MediaRecorder(flux, formatVideo() ? { mimeType: formatVideo() } : undefined); }
-    catch { info.textContent = "Impossible de filmer avec ce navigateur."; return; }
+    catch { info.textContent = t("Impossible de filmer avec ce navigateur."); return; }
     enregistreur.ondataavailable = (event) => {
       if (!event.data.size) return;
       morceaux.push(event.data);
@@ -139,11 +139,11 @@
     minuteur = setInterval(() => {
       const s = Math.floor((Date.now() - depart) / 1000);
       const duree = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-      info.textContent = s < MIN ? `Enregistrement ${duree}. Minimum ${MIN} secondes.` : `Enregistrement ${duree}. Appuie sur Arrêter pour envoyer.`;
-      declencheur.textContent = s < MIN ? `Arrêter (${MIN - s} s)` : "Arrêter";
+      info.textContent = s < MIN ? t("Enregistrement {duree}. Minimum {min} secondes.", { duree, min: MIN }) : t("Enregistrement {duree}. Appuie sur Arrêter pour envoyer.", { duree });
+      declencheur.textContent = s < MIN ? t("Arrêter ({n} s)", { n: MIN - s }) : t("Arrêter");
       if (s >= MAX && enregistreur?.state === "recording") enregistreur.stop();
     }, 500);
-    declencheur.textContent = `Arrêter (${MIN} s)`;
+    declencheur.textContent = t("Arrêter ({n} s)", { n: MIN });
   }
 
   declencheur.addEventListener("click", () => (mode === "photo" ? prendrePhoto() : demarrerOuArreter()));

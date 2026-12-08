@@ -9,14 +9,14 @@ function adresseDuLien(token) {
 async function copierLien(adresse) {
   try {
     await navigator.clipboard.writeText(adresse);
-    afficher("Lien copié. Colle-le dans un message pour l'envoyer.");
+    afficher(t("Lien copié. Colle-le dans un message pour l'envoyer."));
   } catch {
-    prompt("Copie ce lien :", adresse);
+    prompt(t("Copie ce lien :"), adresse);
   }
 }
 
-function remplir(select, choix, valeur, extra) {
-  select.replaceChildren(...[...(extra ? [extra] : []), ...choix].map(([v, t]) => new Option(t, v)));
+function remplirChoix(select, choix, valeur, extra) {
+  select.replaceChildren(...[...(extra ? [extra] : []), ...choix].map(([v, libelle]) => new Option(traduireTexte(libelle), v)));
   select.value = valeur;
 }
 
@@ -28,37 +28,37 @@ function ouvrirPartage(fichier) {
   const fin = fichier.share_expires_at && new Date(fichier.share_expires_at) > new Date() ? fichier.share_expires_at : null;
   let retirer = false;
 
-  el("lien-titre").textContent = `Partager « ${fichier.name} »`;
+  el("lien-titre").textContent = t("Partager « {nom} »", { nom: fichier.name });
   el("lien-reglages").hidden = !reglages;
   el("lien-adresse-bloc").hidden = !partage;
   el("lien-qr-zone").hidden = !partage;
   el("lien-adresse").value = partage ? adresseDuLien(fichier.share_token) : "";
   el("lien-qr-bloc").hidden = true;
-  el("lien-qr-bouton").textContent = "Code QR";
+  el("lien-qr-bouton").textContent = t("Code QR");
 
-  remplir(el("lien-duree"), DUREES, fin ? "garder" : "",
-    fin ? ["garder", `Expire le ${new Date(fin).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`] : null);
+  remplirChoix(el("lien-duree"), DUREES, fin ? "garder" : "",
+    fin ? ["garder", t("Expire le {date}", { date: new Date(fin).toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) })] : null);
   const max = fichier.share_max_downloads ? String(fichier.share_max_downloads) : "";
-  remplir(el("lien-limite"), LIMITES, max,
-    max && !LIMITES.some(([v]) => v === max) ? [max, `${max} téléchargements`] : null);
-  if (partage && max) el("lien-limite").title = `${fichier.share_downloads || 0} déjà fait${(fichier.share_downloads || 0) > 1 ? "s" : ""}`;
+  remplirChoix(el("lien-limite"), LIMITES, max,
+    max && !LIMITES.some(([v]) => v === max) ? [max, "{n} téléchargements".replace("{n}", max)] : null);
+  if (partage && max) el("lien-limite").title = t("{n} déjà fait|{n} déjà faits", { n: fichier.share_downloads || 0 });
 
   const mdp = el("lien-mdp");
   mdp.value = "";
-  mdp.placeholder = fichier.share_protected ? "Mot de passe défini — laisse vide pour le garder" : "Aucun (facultatif)";
+  mdp.placeholder = fichier.share_protected ? t("Mot de passe défini — laisse vide pour le garder") : t("Aucun (facultatif)");
   el("lien-mdp-retirer").hidden = !fichier.share_protected;
-  el("lien-mdp-retirer").textContent = "Retirer le mot de passe";
+  el("lien-mdp-retirer").textContent = t("Retirer le mot de passe");
   el("lien-mdp-retirer").onclick = () => {
     retirer = !retirer;
     mdp.disabled = retirer;
     mdp.value = "";
-    el("lien-mdp-retirer").textContent = retirer ? "Garder le mot de passe" : "Retirer le mot de passe";
-    mdp.placeholder = retirer ? "Le mot de passe sera retiré" : "Mot de passe défini — laisse vide pour le garder";
+    el("lien-mdp-retirer").textContent = retirer ? t("Garder le mot de passe") : t("Retirer le mot de passe");
+    mdp.placeholder = retirer ? t("Le mot de passe sera retiré") : t("Mot de passe défini — laisse vide pour le garder");
   };
   mdp.disabled = false;
 
   const principal = el("lien-ok");
-  principal.textContent = partage ? "Enregistrer et copier le lien" : "Créer et copier le lien";
+  principal.textContent = partage ? t("Enregistrer et copier le lien") : t("Créer et copier le lien");
   el("lien-arreter").hidden = !partage;
 
   el("lien-copier").onclick = () => copierLien(el("lien-adresse").value);
@@ -67,7 +67,7 @@ function ouvrirPartage(fichier) {
     fenetre.close();
     try {
       await serveur(`/files/${fichier.id}/share`, "DELETE");
-      afficher("Le lien ne fonctionne plus.");
+      afficher(t("Le lien ne fonctionne plus."));
       await lister();
     } catch (erreur) { afficher(erreur.message); }
   };
@@ -113,7 +113,7 @@ function dessinerQr(adresse) {
 function basculerQr() {
   const bloc = el("lien-qr-bloc");
   bloc.hidden = !bloc.hidden;
-  el("lien-qr-bouton").textContent = bloc.hidden ? "Code QR" : "Masquer le code QR";
+  el("lien-qr-bouton").textContent = bloc.hidden ? t("Code QR") : t("Masquer le code QR");
   if (!bloc.hidden) dessinerQr(el("lien-adresse").value);
 }
 

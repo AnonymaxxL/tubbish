@@ -9,11 +9,11 @@ const GENRES = {
 
 function quand(date) {
   const d = new Date(date);
-  const heure = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  const heure = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
   const jours = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86400000);
-  if (jours === 0) return `Aujourd'hui à ${heure}`;
-  if (jours === 1) return `Hier à ${heure}`;
-  return `${d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} à ${heure}`;
+  if (jours === 0) return t("Aujourd'hui à {heure}", { heure });
+  if (jours === 1) return t("Hier à {heure}", { heure });
+  return t("{date} à {heure}", { date: d.toLocaleDateString(locale, { day: "numeric", month: "short" }), heure });
 }
 
 function ligne(titre, detail, droite) {
@@ -36,12 +36,13 @@ function ligne(titre, detail, droite) {
 
 function phraseHistorique(e) {
   const fichier = e.name ? `« ${e.name} »` : "";
+  const detail = e.detail ? traduireTexte(e.detail) : "";
   switch (e.kind) {
-    case "envoi": return [`${fichier} envoyé`, e.size ? taille(e.size) : ""];
-    case "partage": return [`Lien créé pour ${fichier}`, ""];
-    case "telechargement": return [`${fichier} téléchargé`, e.detail || ""];
-    case "depot": return [`${fichier} reçu de ${e.detail || "un visiteur"}`, e.size ? taille(e.size) : ""];
-    case "texte": return [`Texte envoyé (${e.size || 0} caractères)`, e.detail || ""];
+    case "envoi": return [t("{fichier} envoyé", { fichier }), e.size ? taille(e.size) : ""];
+    case "partage": return [t("Lien créé pour {fichier}", { fichier }), ""];
+    case "telechargement": return [t("{fichier} téléchargé", { fichier }), detail];
+    case "depot": return [t("{fichier} reçu de {de}", { fichier, de: detail || t("un visiteur") }), e.size ? taille(e.size) : ""];
+    case "texte": return [t("Texte envoyé ({n} caractère)|Texte envoyé ({n} caractères)", { n: e.size || 0 }), detail];
     default: return [fichier, ""];
   }
 }
@@ -49,15 +50,15 @@ function phraseHistorique(e) {
 function dessiner(a) {
   const { utilise, maximum, fichiers } = a.espace;
   el("jauge-barre").style.width = `${Math.min(100, (utilise / maximum) * 100)}%`;
-  el("jauge").setAttribute("aria-label", `${taille(utilise)} utilisés sur ${taille(maximum)}`);
-  el("espace").textContent = `${taille(utilise)} utilisés sur ${taille(maximum)} · ${fichiers} fichier${fichiers > 1 ? "s" : ""} en ce moment`;
+  el("jauge").setAttribute("aria-label", t("{utilise} utilisés sur {maximum}", { utilise: taille(utilise), maximum: taille(maximum) }));
+  el("espace").textContent = t("{utilise} utilisés sur {maximum} · {n} fichier en ce moment|{utilise} utilisés sur {maximum} · {n} fichiers en ce moment", { utilise: taille(utilise), maximum: taille(maximum), n: fichiers });
 
   const m = a.mois;
   const cases = [
-    [m.envois, "envoyés", m.octets ? taille(m.octets) : ""],
-    [m.telechargements, "téléchargements de tes liens", ""],
-    [m.depots, "fichiers reçus", ""],
-    [m.textes, "textes envoyés", ""],
+    [m.envois, t("envoyés"), m.octets ? taille(m.octets) : ""],
+    [m.telechargements, t("téléchargements de tes liens"), ""],
+    [m.depots, t("fichiers reçus"), ""],
+    [m.textes, t("textes envoyés"), ""],
   ];
   el("chiffres").replaceChildren(...cases.map(([n, nom, plus]) => {
     const c = document.createElement("div");
@@ -79,27 +80,27 @@ function dessiner(a) {
     jours.push({ cle, d, total: v.envoi + v.telechargement + v.depot, v });
   }
   const max = Math.max(1, ...jours.map((j) => j.total));
-  el("jours").setAttribute("aria-label", jours.map((j) => `${j.total} le ${j.d.toLocaleDateString("fr-FR", { weekday: "long" })}`).join(", "));
+  el("jours").setAttribute("aria-label", jours.map((j) => t("{n} le {jour}", { n: j.total, jour: j.d.toLocaleDateString(locale, { weekday: "long" }) })).join(", "));
   el("jours").replaceChildren(...jours.map((j) => {
     const colonne = document.createElement("div");
     colonne.className = "jour";
-    colonne.title = `${j.v.envoi} envoi(s), ${j.v.telechargement} téléchargement(s), ${j.v.depot} reçu(s)`;
+    colonne.title = t("{a} envoi(s), {b} téléchargement(s), {c} reçu(s)", { a: j.v.envoi, b: j.v.telechargement, c: j.v.depot });
     const n = document.createElement("span");
     n.textContent = j.total || "";
     const barre = document.createElement("i");
     barre.style.height = `${Math.max(j.total ? 8 : 3, (j.total / max) * 100)}%`;
     const nom = document.createElement("small");
-    nom.textContent = j.d.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "");
+    nom.textContent = j.d.toLocaleDateString(locale, { weekday: "short" }).replace(".", "");
     colonne.append(n, barre, nom);
     return colonne;
   }));
 
   el("populaires-bloc").hidden = !a.populaires.length;
-  el("populaires").replaceChildren(...a.populaires.map((f) => ligne(f.name, `${f.downloads} téléchargement${f.downloads > 1 ? "s" : ""}`)));
+  el("populaires").replaceChildren(...a.populaires.map((f) => ligne(f.name, t("{n} téléchargement|{n} téléchargements", { n: f.downloads }))));
 
   const vide = el("historique-vide");
   vide.hidden = a.historique.length > 0;
-  vide.textContent = a.actif ? "Rien pour l'instant. Tes envois, partages et fichiers reçus apparaîtront ici." : "L'historique n'est pas encore activé : lance activite.sql dans Supabase.";
+  vide.textContent = a.actif ? t("Rien pour l'instant. Tes envois, partages et fichiers reçus apparaîtront ici.") : t("L'historique n'est pas encore activé : lance activite.sql dans Supabase.");
   el("effacer").hidden = !a.historique.length;
   el("historique").replaceChildren(...a.historique.map((e) => {
     const [titre, detail] = phraseHistorique(e);
@@ -120,7 +121,7 @@ async function demarrer() {
 }
 
 el("effacer").addEventListener("click", async () => {
-  if (!confirm("Effacer tout l'historique ? Tes fichiers ne sont pas touchés.")) return;
+  if (!confirm(t("Effacer tout l'historique ? Tes fichiers ne sont pas touchés."))) return;
   try {
     await serveur("/activity", "DELETE");
     dessiner(await serveur("/activity"));
