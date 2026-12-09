@@ -62,18 +62,20 @@ async function ouvrirDepot() {
   fenetre.showModal();
 }
 
-// Menu du compte (en haut à droite) : les actions rares y sont rangées
-const menu = el("menu");
-function fermerMenu() {
-  menu.hidden = true;
-  el("menu-ouvrir").setAttribute("aria-expanded", "false");
+// Menu à gauche (trois barres) : les actions rares y sont rangées
+const tiroir = el("tiroir");
+const fond = el("tiroir-fond");
+function basculerTiroir(ouvert) {
+  tiroir.classList.toggle("ouvert", ouvert);
+  tiroir.setAttribute("aria-hidden", String(!ouvert));
+  fond.hidden = !ouvert;
+  el("tiroir-ouvrir").setAttribute("aria-expanded", String(ouvert));
+  if (ouvert) tiroir.querySelector("a, button:not([hidden])").focus();
+  else el("tiroir-ouvrir").focus({ preventScroll: true });
 }
-el("menu-ouvrir").addEventListener("click", (e) => {
-  e.stopPropagation();
-  menu.hidden = !menu.hidden;
-  el("menu-ouvrir").setAttribute("aria-expanded", String(!menu.hidden));
-});
-document.addEventListener("click", (e) => { if (!menu.contains(e.target)) fermerMenu(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") fermerMenu(); });
-menu.addEventListener("click", fermerMenu);
+el("tiroir-ouvrir").addEventListener("click", () => basculerTiroir(true));
+el("tiroir-fermer").addEventListener("click", () => basculerTiroir(false));
+fond.addEventListener("click", () => basculerTiroir(false));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && tiroir.classList.contains("ouvert")) basculerTiroir(false); });
+tiroir.addEventListener("click", (e) => { if (e.target.closest("button:not(#tiroir-fermer), a")) tiroir.classList.remove("ouvert"), tiroir.setAttribute("aria-hidden", "true"), (fond.hidden = true), el("tiroir-ouvrir").setAttribute("aria-expanded", "false"); });
 el("depot-ouvrir").addEventListener("click", ouvrirDepot);

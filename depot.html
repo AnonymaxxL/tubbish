@@ -14,29 +14,32 @@
 </head>
 <body>
   <header class="header" id="entete">
-    <a class="brand" href="index.html">Tubbish<span>.</span></a>
+    <div class="gauche">
+      <button id="tiroir-ouvrir" class="icone" type="button" aria-label="Menu" aria-controls="tiroir" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <a class="brand" href="index.html">Tubbish<span>.</span></a>
+    </div>
     <nav>
       <button id="ouvrir-recherche" class="icone" type="button" aria-label="Rechercher un fichier">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       </button>
-      <div class="menu-compte">
-        <button id="menu-ouvrir" class="icone" type="button" aria-label="Menu du compte" aria-haspopup="true" aria-expanded="false">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
-        </button>
-        <div id="menu" class="menu" role="menu" hidden>
-          <a href="activite.html" role="menuitem">Statistiques et historique</a>
-          <button id="texte-ouvrir" type="button" role="menuitem" hidden>Envoyer du texte ou un lien</button>
-          <button id="depot-ouvrir" type="button" role="menuitem">Recevoir des fichiers</button>
-          <a href="#" role="menuitem" data-langue>English</a>
-          <button id="deconnexion" type="button" role="menuitem">Se déconnecter</button>
-        </div>
-      </div>
+      <div class="langues" data-langues data-fr="depot.html" data-en="depot.html"></div>
     </nav>
     <div id="barre-recherche" class="barre-recherche">
       <input id="recherche" type="search" placeholder="Rechercher un fichier ou un texte" aria-label="Rechercher un fichier" autocomplete="off">
       <button id="fermer-recherche" class="link-button" type="button">Annuler</button>
     </div>
   </header>
+  <div id="tiroir-fond" class="tiroir-fond" hidden></div>
+  <aside id="tiroir" class="tiroir" aria-label="Menu" aria-hidden="true">
+    <div class="tiroir-tete"><a class="brand" href="index.html">Tubbish<span>.</span></a>
+      <button id="tiroir-fermer" class="icone" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <a href="activite.html">Statistiques et historique</a>
+    <button id="texte-ouvrir" type="button" hidden>Envoyer du texte ou un lien</button>
+    <button id="depot-ouvrir" type="button">Recevoir des fichiers</button>
+    <button id="deconnexion" type="button">Se déconnecter</button>
+  </aside>
 
   <main class="page">
     <p id="chargement" role="status">Chargement…</p>

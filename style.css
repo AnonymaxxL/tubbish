@@ -242,3 +242,24 @@ dialog.destination::backdrop { background: rgba(0, 0, 0, 0.7); }
 .usages strong { display: block; color: var(--titre); margin-bottom: 6px; }
 .usages span { font-size: 0.9rem; }
 .guide .button { color: var(--fond); text-decoration: none; }
+
+/* Langue (globe) */
+.langues { position: relative; }
+.langues .menu { min-width: 160px; }
+.langues .langue-actuelle { color: var(--accent); font-weight: 600; }
+
+/* Menu à gauche (trois barres) */
+.header .gauche { display: flex; align-items: center; gap: 4px; margin-left: -10px; }
+.tiroir-fond { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, 0.55); }
+.tiroir-fond[hidden] { display: none; }
+.tiroir { position: fixed; top: 0; bottom: 0; left: 0; z-index: 50; display: flex; flex-direction: column; gap: 4px; width: min(300px, 84vw); padding: 12px; border-right: 1px solid var(--ligne); background: var(--surface); box-shadow: 12px 0 32px rgba(0, 0, 0, 0.45); transform: translateX(-100%); visibility: hidden; transition: transform 0.25s ease, visibility 0s linear 0.25s; }
+.tiroir.ouvert { transform: none; visibility: visible; transition: transform 0.25s ease; }
+.tiroir-tete { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; padding: 0 2px 0 8px; }
+.tiroir a, .tiroir button:not(.icone) { display: block; width: 100%; padding: 14px; border: 0; border-radius: 8px; background: none; color: var(--titre); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.tiroir a.brand { padding: 0; }
+.tiroir a:not(.brand):hover, .tiroir button:not(.icone):hover { background: var(--fond); }
+.tiroir button[hidden] { display: none; }
+
+/* Dévoilement progressif de la page d'accueil */
+.devoile { opacity: 0; transform: translateY(26px); transition: opacity 0.6s ease, transform 0.6s ease; }
+.devoile.visible { opacity: 1; transform: none; }

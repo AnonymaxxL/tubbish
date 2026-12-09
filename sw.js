@@ -2,7 +2,7 @@
 // La copie en cache ne sert que si la connexion est coupée.
 importScripts("memoire.js");
 
-const CACHE = "tubbish-v26";
+const CACHE = "tubbish-v27";
 const FILES = ["./", "index.html", "style.css", "app.js", "config.js", "commun.js", "i18n.js", "traductions-en.js", "connexion.html", "connexion.js", "confirme.html", "confirme.js", "depot.html", "depot.js", "camera.js", "appareils.js", "apercu.js", "notifications.js", "dossiers.js", "liens.js", "qrcode.js", "textes.js", "depots.js", "memoire.js", "partage.html", "partage.js", "deposer.html", "deposer.js", "activite.html", "activite.js", "manifest.webmanifest", "icon-192.png", "favicon.png"];
 
 self.addEventListener("install", (event) => {
